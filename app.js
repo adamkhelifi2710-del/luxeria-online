@@ -208,6 +208,17 @@ function fxAbility(id) { fx.abilities.push(id); fxCaster(id); }
 function fxEnter(id) { fx.entered.push(id); }
 function fxCell(x, y, kind) { fx.cellFx.push({ x, y, kind }); }
 
+/* Passerelle vers la vue 3D : événements d'animation (aucune règle de jeu). */
+function luxAnim(kind, detail) {
+  try {
+    document.dispatchEvent(new CustomEvent("luxeria:anim", {
+      detail: Object.assign({ kind }, detail || {})
+    }));
+  } catch (e) {
+    /* Pas de CustomEvent / pas de vue 3D : sans effet. */
+  }
+}
+
 function projFromTo(fromX, fromY, toX, toY, cls, then, opts = {}) {
   const board = document.getElementById("board");
   const el = document.createElement("div");
@@ -3760,6 +3771,7 @@ function healToken(tok, amount, source) {
   if (gained > 0) {
     clearPoison(tok, source);
     if (typeof trackHeal === "function") trackHeal();
+    luxAnim("heal", { id: tok.id, charId: tok.charId, amount: gained });
   }
   return gained;
 }
@@ -3871,6 +3883,7 @@ function moveToken(id, x, y) {
   }
   pushUndo();
   markActivated(tok);
+  luxAnim("move", { id: tok.id, charId: tok.charId, path: path });
   const steps = path.length - 1;
   log(`${c.name} (${tok.player}) se déplace en (${x + 1}, ${y + 1}).`);
   tok.x = x;
@@ -3948,12 +3961,14 @@ function applyDamageToToken(target, amount, sourceToken, opts = {}) {
   target.hp = Math.max(0, target.hp - dmg);
   log(`${charById(target.charId).name} (${target.player}) subit ${dmg} dégâts (${oldHp}→${target.hp} PV).`);
   fxHit(target.id, dmg);
+  if (dmg > 0) luxAnim("hit", { id: target.id, charId: target.charId, dmg: dmg });
 
   if (target.buffs.vini && dmg > 0 && sourceToken && !opts.reflected && sourceToken.id !== target.id) {
     target.buffs.vini = false;
     fxCell(target.x, target.y, "flare");
     fxCell(sourceToken.x, sourceToken.y, "flare");
     log(`${charById(target.charId).name} (VINI) réfléchit les ${dmg} dégâts vers ${charById(sourceToken.charId).name} (effet consommé).`);
+    luxAnim("special", { id: target.id, charId: target.charId, phase: "release", tx: sourceToken.x, ty: sourceToken.y });
     applyDamageToToken(sourceToken, dmg, target, { reflected: true });
   }
 
@@ -4265,6 +4280,7 @@ function attackAt(x, y) {
   if (wall) {
     pushUndo();
     markActivated(tok);
+    luxAnim("attack", { id: tok.id, charId: tok.charId, tx: x, ty: y });
     const idx = (state.arkWalls || []).indexOf(wall);
     if (idx >= 0) state.arkWalls.splice(idx, 1);
     tok.hasAttacked = true;
@@ -4283,6 +4299,7 @@ function attackAt(x, y) {
   }
   pushUndo();
   markActivated(tok);
+  luxAnim("attack", { id: tok.id, charId: tok.charId, tx: x, ty: y });
 
   const dw = state.walls.find((w) => w.x === x && w.y === y);
   if (dw) {
@@ -4514,6 +4531,7 @@ async function useAbility(tokenId) {
       break;
     }
     case "abyss": {
+      luxAnim("special", { id: tokenId, charId: c.id });
       tok.buffs.abyss = true;
       tok.cd = 6;
       fxAbility(tok.id);
@@ -4523,6 +4541,7 @@ async function useAbility(tokenId) {
       break;
     }
     case "braut": {
+      luxAnim("special", { id: tokenId, charId: c.id });
       tok.buffs.braut = true;
       fxAbility(tok.id);
       log(`BRAUT prépare sa prochaine attaque : 7 dégâts contre un Colosse, 6 sinon. Le cooldown (4) démarre quand la frappe est portée.`);
@@ -4550,6 +4569,7 @@ async function useAbility(tokenId) {
     }
     case "ad": {
       pendingAbility = { tokenId, type: "ad", targets: [] };
+      luxAnim("special", { id: tokenId, charId: c.id });
       fxAbility(tok.id);
       log("Choisissez un allié à 4 cases max, en ligne horizontale ou verticale uniquement (aucune diagonale), avec ligne de vue dégagée.");
       computeAllyTargets(tok, 4, tok.player);
@@ -4563,6 +4583,7 @@ async function useAbility(tokenId) {
         renderBoard();
         return;
       }
+      luxAnim("special", { id: tokenId, charId: c.id });
       log("Cliquez d'abord le champion adverse à manipuler, puis la case libre où le déposer.");
       tok.cd = 6;
       fxAbility(tok.id);
@@ -4572,6 +4593,7 @@ async function useAbility(tokenId) {
       break;
     }
     case "prince": {
+      luxAnim("special", { id: tokenId, charId: c.id });
       state.healingBlocked = true;
       tok.rainActive = true;
       tok.cd = 7;
@@ -4590,6 +4612,7 @@ async function useAbility(tokenId) {
         renderBoard();
         return;
       }
+      luxAnim("special", { id: tokenId, charId: c.id });
       pendingAbility = { tokenId, type: "scrab", targets: targets.map((t) => t.id) };
       fxAbility(tok.id);
       log("SCRAB déclenche Gel : cliquez le champion adverse à geler (zone carrée 7×7 centrée sur SCRAB). Il subira 1 dégât et sera gelé au prochain tour adverse.");
@@ -4661,6 +4684,7 @@ async function useAbility(tokenId) {
       break;
     }
     case "vini": {
+      luxAnim("special", { id: tokenId, charId: c.id });
       tok.buffs.vini = true;
       tok.cd = 5;
       fxAbility(tok.id);
@@ -4727,6 +4751,7 @@ async function useAbility(tokenId) {
         renderBoard();
         return;
       }
+      luxAnim("special", { id: tokenId, charId: c.id });
       tok.jayAura = true;
       tok.jayAuraTurns = 8;
       fxAbility(tok.id);
@@ -4738,6 +4763,9 @@ async function useAbility(tokenId) {
     case "koga":
     case "xixz":
     default: {
+      if (c.id === "koga" || c.id === "xixz") {
+        luxAnim("special", { id: tokenId, charId: c.id });
+      }
       alert("Ce Champion n'a pas de capacité à activer manuellement (passif/réaction automatique).");
       renderBoard();
     }
@@ -4864,6 +4892,7 @@ async function resolvePendingOnCell(x, y) {
     enemy.x = x;
     enemy.y = y;
     fxCell(x, y, "teleport");
+    luxAnim("special", { id: tok.id, charId: tok.charId, phase: "release", tx: x, ty: y });
     log(`CAZOU déplace ${charById(enemy.charId).name} (${enemy.player}) en (${x + 1}, ${y + 1}).`);
     checkFire(enemy);
     pendingAbility = null;
@@ -5037,6 +5066,7 @@ async function resolvePendingOnCell(x, y) {
     save();
     projFromTo(tok.x, tok.y, x, y, "proj-heal", () => {
       busy = false;
+      luxAnim("special", { id: tok.id, charId: tok.charId, phase: "release", tx: x, ty: y });
       const healed = healToken(target, 4, "soin de A.D.");
       log(`A.D. soigne ${charById(target.charId).name} de ${healed} PV.`);
       renderBoard();
@@ -5092,6 +5122,7 @@ async function resolvePendingOnCell(x, y) {
     target.stunned = 1;
     fxCell(target.x, target.y, "lock");
     fxAbility(tok.id);
+    luxAnim("special", { id: tok.id, charId: tok.charId, phase: "release", tx: target.x, ty: target.y });
     applyDamageToToken(target, 1, tok);
     log(`SCRAB gèle ${charById(target.charId).name} (${target.player}) pendant tout le prochain tour adverse et lui inflige 1 dégât.`);
     save();
