@@ -5258,6 +5258,7 @@ button:hover, .btn-random-inline:hover {
   white-space: nowrap;
 }
 .terrain-edit-btn:hover { transform: rotate(-2deg) scale(1.05); }
+.terrain-export-btn { background: #9be7ff; }
 .terrain-map-board {
   display: grid;
   gap: 2px;
