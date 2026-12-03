@@ -97,9 +97,6 @@ let pendingSpawn = null;
 let pendingReplaceChoice = null;
 let pathPreview = [];
 let editMode = false;
-/* Éditeur de zones de départ : équipe ciblée et action (ajout/retrait). */
-let zoneEditPlayer = "A";
-let zoneEditMode = "add";
 let suppressReplacePrompt = false;
 let busy = false;
 let undoStack = [];
@@ -2271,11 +2268,9 @@ function renderBoard() {
      les murs pour chaque case (principale source de latence du plateau). */
   const spawnKeys = new Set();
   const guardKeys = new Set();
-  const editZoneKeys = new Set();
   boardTeams.forEach((p) => {
     (GAME.startZones[p] || []).forEach(([zx, zy]) => {
       spawnKeys.add(p + "|" + zx + "," + zy);
-      if (zoneEditPlayer === p) editZoneKeys.add(zx + "," + zy);
     });
     (state.guardZones || []).forEach((gz) => {
       if (gz.player !== p) return;
@@ -2373,7 +2368,6 @@ function renderBoard() {
         const cellKey = p + "|" + x + "," + y;
         if (guardKeys.has(cellKey)) cell.classList.add("guard-zone", "guard-" + p.toLowerCase());
         if (spawnKeys.has(cellKey)) cell.classList.add("spawn-" + p.toLowerCase());
-        if (zoneEditPlayer === p && editZoneKeys.has(x + "," + y)) cell.classList.add("zone-marked");
       });
 
       if (GAME.map.tiles[y][x] === 1) {
@@ -3260,27 +3254,8 @@ function updatePlacementBanner() {
   if (isQuad()) banner.textContent += ` · ${TEAMS.join(" → ")}`;
 }
 
-/* Ajoute ou retire une case de la zone de départ d'une équipe (éditeur). */
-function toggleStartZoneCell(player, x, y, add) {
-  if (!TEAMS.includes(player)) return;
-  if (x < 0 || y < 0 || x >= GAME.map.cols || y >= GAME.map.rows) return;
-  const zones = (GAME.map.startZones = GAME.startZones || GAME.map.startZones || {});
-  const zone = (zones[player] = zones[player] || []);
-  const idx = zone.findIndex(([zx, zy]) => zx === x && zy === y);
-  if (add && idx < 0) zone.push([x, y]);
-  if (!add && idx >= 0) zone.splice(idx, 1);
-  GAME.startZones = zones;
-  persistActiveMapEdits();
-  renderBoard();
-}
-
-/* Restaure les 4 zones de départ 5×3 centrées sur chaque côté de l'arène. */
-function resetStartZonesDefault() {
-  GAME.map.startZones = centeredSideZones(GAME.map);
-  GAME.startZones = GAME.map.startZones;
-  persistActiveMapEdits();
-  renderBoard();
-}
+/* Les zones de départ sont fixes : on ne peut plus ajouter ni retirer de
+   cases depuis l'éditeur de terrain. */
 
 function toggleEditWall(x1, y1, x2, y2) {
   if (x2 < 0 || y2 < 0 || x2 >= GAME.map.cols || y2 >= GAME.map.rows) return;
@@ -3351,10 +3326,9 @@ function handleTokenClick(t) {
 function cellClick(x, y) {
   if (busy) return;
   if (aiBlocksInput()) return;
-  if (editMode) {
-    if (zoneEditPlayer) toggleStartZoneCell(zoneEditPlayer, x, y, zoneEditMode === "add");
-    return;
-  }
+  /* En édition, les clics sur le plateau ne modifient plus les zones de
+     départ : seuls les murs et les cases spéciales restent éditables. */
+  if (editMode) return;
   if (pendingSpawn) {
     commitSpawnPlacement(x, y);
     return;
@@ -6210,28 +6184,11 @@ function initMapSelect() {
   });
 
   const editBtn = document.getElementById("edit-toggle");
-  const zoneEditor = document.getElementById("zone-editor");
   editBtn.addEventListener("click", () => {
     editMode = !editMode;
     editBtn.classList.toggle("active", editMode);
     editBtn.textContent = editMode ? "Jeu (quitter l'édition)" : "Édition terrain";
-    if (zoneEditor) zoneEditor.classList.toggle("active", editMode);
     renderBoard();
-  });
-
-  const zoneTeam = document.getElementById("zone-edit-team");
-  const zoneMode = document.getElementById("zone-edit-mode");
-  if (zoneTeam) zoneTeam.addEventListener("change", () => {
-    zoneEditPlayer = zoneTeam.value || null;
-    renderBoard();
-  });
-  if (zoneMode) zoneMode.addEventListener("change", () => {
-    zoneEditMode = zoneMode.value === "remove" ? "remove" : "add";
-  });
-  const zoneReset = document.getElementById("zone-reset");
-  if (zoneReset) zoneReset.addEventListener("click", () => {
-    resetStartZonesDefault();
-    alert("Zones de départ restaurées (5×3 dans chaque coin). N'oubliez pas d'enregistrer le terrain.");
   });
 
   document.getElementById("save-map").addEventListener("click", () => {
