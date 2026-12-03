@@ -9840,10 +9840,22 @@ function showTerrainPreview(key) {
   if (!m || !host || !space) return;
   if (detail) detail.style.display = "none";
   host.innerHTML = "";
+  const head = document.createElement("div");
+  head.className = "terrain-preview-head";
   const title = document.createElement("h3");
   title.className = "terrain-preview-title";
   title.textContent = m.name || key;
-  host.appendChild(title);
+  head.appendChild(title);
+  /* Accès direct à l'éditeur depuis le menu des terrains : on peut ainsi
+     modifier un terrain sans devoir lancer une partie. */
+  const editBtn = document.createElement("button");
+  editBtn.type = "button";
+  editBtn.className = "terrain-edit-btn";
+  editBtn.textContent = "✎ Modifier";
+  editBtn.title = "Ouvrir ce terrain dans l'éditeur";
+  editBtn.addEventListener("click", () => enterEditorForMap(key));
+  head.appendChild(editBtn);
+  host.appendChild(head);
 
   const board = document.createElement("div");
   board.className = "terrain-map-board";
