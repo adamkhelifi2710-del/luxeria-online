@@ -5237,6 +5237,27 @@ button:hover, .btn-random-inline:hover {
   text-align: center;
   text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.6);
 }
+.terrain-preview-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.terrain-edit-btn {
+  padding: 6px 12px;
+  background: #ffd21e;
+  color: #111;
+  border: 3px solid #141414;
+  border-radius: 10px 7px 12px 8px / 8px 12px 7px 11px;
+  font-family: "Permanent Marker", "Comic Sans MS", cursive;
+  font-size: clamp(0.7rem, 1vw, 0.95rem);
+  cursor: pointer;
+  transition: transform 0.15s;
+  white-space: nowrap;
+}
+.terrain-edit-btn:hover { transform: rotate(-2deg) scale(1.05); }
 .terrain-map-board {
   display: grid;
   gap: 2px;
