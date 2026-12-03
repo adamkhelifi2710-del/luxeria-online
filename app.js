@@ -6221,6 +6221,11 @@ function initMapSelect() {
     alert(`Terrain enregistré sous le nom « ${trimmed} ».`);
     renderBoard();
   });
+
+  const exportBtn = document.getElementById("export-map");
+  if (exportBtn) {
+    exportBtn.addEventListener("click", () => exportMapJson(GAME.activeMap, exportBtn));
+  }
 }
 
 /* ---------- Selecteur de terrain aleatoire ---------- */
@@ -9855,6 +9860,13 @@ function showTerrainPreview(key) {
   editBtn.title = "Ouvrir ce terrain dans l'éditeur";
   editBtn.addEventListener("click", () => enterEditorForMap(key));
   head.appendChild(editBtn);
+  const exportBtn = document.createElement("button");
+  exportBtn.type = "button";
+  exportBtn.className = "terrain-edit-btn terrain-export-btn";
+  exportBtn.textContent = "⤓ Exporter JSON";
+  exportBtn.title = "Copier le JSON de ce terrain pour l'envoyer ou le réimporter";
+  exportBtn.addEventListener("click", () => exportMapJson(key, exportBtn));
+  head.appendChild(exportBtn);
   host.appendChild(head);
 
   const board = document.createElement("div");
