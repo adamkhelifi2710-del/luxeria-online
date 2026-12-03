@@ -20,26 +20,25 @@ function rectZone(x0, y0, w, h) {
   return cells;
 }
 
-/* Arène 4 joueurs vierge : 15×15 entièrement ouverte, avec uniquement les
-   4 zones de départ 5×3. Aucun mur ni case spéciale n'est pré-placé : la
-   configuration est faite par l'éditeur de terrain. */
+/* Arène 4 joueurs officielle : 15×15 avec murs, cases spéciales et 4 zones
+   de départ 5×3. Ce contenu est identique sur tous les appareils. */
 function makeArenaMap() {
   const cols = 15, rows = 15;
   const tiles = Array.from({ length: rows }, () => new Array(cols).fill(0));
   return {
     id: "map4",
-    name: "Arène 4J (15×15) — vierge",
+    name: "Arène",
     cols, rows, tiles,
-    edgesWalls: [],
-    fireCells: [],
-    healCells: [],
-    speedCells: [],
-    voidCells: [],
+    edgesWalls: ["10,1-10,2","10,0-10,1","13,0-13,1","13,1-14,1","13,4-14,4","12,4-13,4","11,6-12,6","11,8-12,8","12,10-13,10","13,10-14,10","10,12-10,13","10,13-10,14","13,13-13,14","13,13-14,13","8,11-8,12","6,11-6,12","4,12-4,13","4,13-4,14","0,10-1,10","1,10-2,10","1,13-1,14","0,13-1,13","1,4-2,4","0,4-1,4","0,1-1,1","1,0-1,1","4,0-4,1","4,1-4,2","6,2-6,3","8,2-8,3","5,9-5,10","4,9-5,9","4,5-5,5","5,4-5,5","9,4-9,5","9,5-10,5","9,9-9,10","9,9-10,9","7,8-7,9","8,7-9,7","7,5-7,6","5,7-6,7","2,6-3,6","2,8-3,8","4,8-4,9","5,4-6,4","10,5-10,6","8,10-9,10","5,10-5,11","3,5-4,5","9,3-9,4","10,9-11,9","4,6-4,7","7,4-8,4","10,7-10,8","6,10-7,10"],
+    fireCells: [[9,9],[5,9],[5,5],[9,5]],
+    healCells: [[7,7],[5,11],[3,5],[9,3],[11,9]],
+    speedCells: [[13,13],[1,13],[1,1],[13,1]],
+    voidCells: [[3,11],[11,11],[11,3],[3,3]],
     startZones: {
-      A: rectZone(5, 0, 5, 3),
-      B: rectZone(12, 5, 3, 5),
-      C: rectZone(5, 12, 5, 3),
-      D: rectZone(0, 5, 3, 5)
+      A: [[5,0],[6,0],[7,0],[8,0],[9,0],[5,1],[6,1],[7,1],[8,1],[9,1],[5,2],[6,2],[7,2],[8,2],[9,2]],
+      B: [[12,5],[13,5],[14,5],[12,6],[13,6],[14,6],[12,7],[13,7],[14,7],[12,8],[13,8],[14,8],[12,9],[13,9],[14,9]],
+      C: [[5,12],[6,12],[7,12],[8,12],[9,12],[5,13],[6,13],[7,13],[8,13],[9,13],[5,14],[6,14],[7,14],[8,14],[9,14]],
+      D: [[0,5],[1,5],[2,5],[0,6],[1,6],[2,6],[0,7],[1,7],[2,7],[0,8],[1,8],[2,8],[0,9],[1,9],[2,9]]
     },
     objectives: {
       A: { x: 2, y: 1, hp: 20 },
@@ -88,7 +87,7 @@ const GAME = {
       speedCells: [],
       voidCells: []
     },
-    /* Arène 4 joueurs : 15×15 vierge, 4 zones de départ 5×3 à rééditer. */
+    /* Arène 4 joueurs officielle : 15×15, murs, cases spéciales et 4 zones de départ. */
     map4: makeArenaMap()
   },
   activeMap: "map1",
