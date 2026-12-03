@@ -436,11 +436,13 @@ function makeDefaultZones() {
 
 function createBlankMap(name) {
   const id = "user-" + Date.now();
+  /* Tout nouveau terrain est une arène carrée 15×15 prête pour le 4V4V4V4,
+     avec les 4 zones de départ (A en haut, B à droite, C en bas, D à gauche). */
   const cols = 15;
-  const rows = 10;
+  const rows = 15;
   const tiles = [];
   for (let y = 0; y < rows; y++) tiles.push(new Array(cols).fill(0));
-  return {
+  const map = {
     id,
     name: name || "Nouveau terrain",
     cols,
@@ -451,12 +453,14 @@ function createBlankMap(name) {
     healCells: [],
     speedCells: [],
     voidCells: [],
-    startZones: makeDefaultZones(),
+    startZones: {},
     objectives: {
-      A: { x: 2, y: 4, hp: 20 },
-      B: { x: 12, y: 4, hp: 20 }
+      A: { x: 2, y: 1, hp: 20 },
+      B: { x: 12, y: 1, hp: 20 }
     }
   };
+  map.startZones = centeredSideZones(map);
+  return map;
 }
 
 function saveUserMap(id) {
@@ -504,6 +508,7 @@ function persistActiveMapEdits() {
 applyFixedMaps();
 applyCustomMapFor(GAME.activeMap);
 loadUserMapsIntoGame();
+migrateFourZoneMaps();
 
 function defaultState() {
   return {
@@ -590,6 +595,34 @@ function centeredSideZones(m) {
     C: rectZone(Math.floor((m.cols - longH) / 2), m.rows - shortH, longH, shortH),
     D: rectZone(0, Math.floor((m.rows - longV) / 2), shortV, longV)
   };
+}
+
+/* Complète une arène carrée 15×15 avec les zones C et D si elles manquent.
+   Cela répare les terrains créés avec l'ancien modèle à 2 zones sans toucher
+   aux zones A et B déjà personnalisées. Renvoie true si la carte a changé. */
+function ensureFourStartZones(m) {
+  if (!m || m.cols !== 15 || m.rows !== 15) return false;
+  const zones = m.startZones || (m.startZones = {});
+  const centered = centeredSideZones(m);
+  let changed = false;
+  ["A", "B", "C", "D"].forEach((p) => {
+    if (!Array.isArray(zones[p]) || !zones[p].length) {
+      zones[p] = centered[p];
+      changed = true;
+    }
+  });
+  return changed;
+}
+
+/* Migration au chargement : les arènes 15×15 existantes (y compris les
+   terrains utilisateur) récupèrent leurs 4 zones de départ. */
+function migrateFourZoneMaps() {
+  Object.keys(GAME.maps).forEach((id) => {
+    const m = GAME.maps[id];
+    if (!ensureFourStartZones(m)) return;
+    if (isUserMap(id)) saveUserMap(id);
+    if (GAME.activeMap === id) GAME.startZones = m.startZones;
+  });
 }
 
 function rampageFloor(hp) {
@@ -2232,7 +2265,7 @@ function renderBoard() {
   const reachSet = new Set(reachable.map(([x, y]) => `${x},${y}`));
   const atkSet = new Set(attackCells.map(([x, y]) => `${x},${y}`));
   const dangerSet = dangerCellSet();
-  const boardTeams = activeTeams();
+  const boardTeams = editMode ? TEAMS : activeTeams();
 
   /* Pré-calcul une seule fois par rendu : évite de parcourir les zones et
      les murs pour chaque case (principale source de latence du plateau). */
@@ -6342,6 +6375,7 @@ function importMapJson() {
       startZones: m.startZones || makeDefaultZones(),
       objectives: m.objectives || { A: { x: 2, y: 4, hp: 20 }, B: { x: 12, y: 4, hp: 20 } }
     };
+    ensureFourStartZones(map);
     store[id] = map;
     GAME.maps[id] = map;
     added++;
@@ -9910,6 +9944,8 @@ function showTerrainPreview(key) {
       } else {
         if (hasView((m.startZones || {}).A, vx, vy)) c.classList.add("spawn-a");
         if (hasView((m.startZones || {}).B, vx, vy)) c.classList.add("spawn-b");
+        if (hasView((m.startZones || {}).C, vx, vy)) c.classList.add("spawn-c");
+        if (hasView((m.startZones || {}).D, vx, vy)) c.classList.add("spawn-d");
         if (hasView(m.fireCells, vx, vy)) {
           const f = document.createElement("div");
           f.className = "fire";
