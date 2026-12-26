@@ -20,7 +20,7 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 const file = (name) => path.join(ROOT, name);
 
 test("les sources JavaScript principales sont syntaxiquement valides", () => {
-  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "server.js"].forEach((source) => {
+  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "story.js", "server.js"].forEach((source) => {
     const result = spawnSync(process.execPath, ["--check", file(source)], { encoding: "utf8" });
     assert.equal(result.status, 0, `${source} ne passe pas node --check:\n${result.stderr}`);
   });
@@ -51,7 +51,7 @@ test("le catalogue et les cartes officielles conservent leurs contrats", () => {
 test("le point d'entrée conserve l'ordre de chargement et les interfaces critiques", () => {
   const html = read("index.html");
   const position = (needle) => html.indexOf(needle);
-  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js"];
+  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "story.js"];
   scripts.forEach((script) => assert.ok(position(script) >= 0, `Script manquant : ${script}`));
   for (let index = 1; index < scripts.length; index += 1) {
     assert.ok(position(scripts[index - 1]) < position(scripts[index]), "Ordre des scripts modifié : la logique dépend de cet ordre.");
@@ -75,6 +75,13 @@ test("le point d'entrée conserve l'ordre de chargement et les interfaces critiq
   const versus = read("versus.js"), figures = JSON.parse(versus.match(/var FIGURES = (\[.*?\]);/)[1]);
   assert.deepEqual(figures, JSON.parse(read("draft.js").match(/var FACES = (\[.*?\]);/)[1]));
   figures.forEach((id) => ["or", "violet"].forEach((skin) => assert.ok(fs.existsSync(file(`figurines/${id}-${skin}.webp`)), `Figurine absente : ${id} ${skin}`)));
+  /* champions filmés : tous ceux de la V0.1, dans chaque couleur d'équipe, en images vraiment animées et légères */
+  const filmed = JSON.parse(versus.match(/var FILMED = (\[.*?\]);/)[1]);
+  assert.deepEqual(filmed.slice().sort(), JSON.parse(read("app.js").match(/VERSION_V01_CHAMPIONS = (\[.*?\]);/)[1]).sort());
+  filmed.forEach((id) => ["", "-or", "-violet"].forEach((skin) => ["repos", "joie"].forEach((move) => {
+    const image = fs.readFileSync(file(`figurines/${id}${skin}-${move}.webp`));
+    assert.ok(image.includes("ANMF") && image.length < 700000, `Boucle invalide ou trop lourde : ${id}${skin}-${move}`);
+  })));
   assert.equal((read("app.js").match(/^ +startGame\(\);$/gm) || []).length, 0, "Une partie locale commence toujours par presentMatch().");
 });
 
@@ -279,7 +286,7 @@ test("l'arène à 4 équipes n'est jamais proposée à deux joueurs", () => {
   assert.deepEqual(["classic", "rampage", "quad"].map((m) => [...context.mapIdsForMode(m)]), [["map1"], ["map1"], ["map4"]]);
   /* aucun menu ne liste les terrains sans tenir compte du mode */
   assert.ok(!app.includes("Object.keys(GAME.maps).filter((id) => GAME.maps[id])"));
-  const start = app.slice(app.indexOf("function presentMatch()"), app.indexOf("function quitVersus()"));
+  const start = app.slice(app.indexOf("function presentMatch("), app.indexOf("function quitVersus()"));
   assert.ok(start.includes("mapIdsForMode(currentMode())"), "dernier contrôle avant chaque partie locale");
 });
 
@@ -334,7 +341,7 @@ test("noms des équipes : hôte, invités et bots numérotés de 1 à 10", () =>
   const app = read("app.js");
   const cut = (from, to) => app.slice(app.indexOf(from), app.indexOf(to));
   const context = vm.createContext({
-    onlineMode: false, onlineRoom: null, PROFILE_AVATARS: ["bleu", "techno", "magie"], teams: ["A", "B", "C", "D"], ai: [],
+    onlineMode: false, onlineRoom: null, storyOn: () => false, PROFILE_AVATARS: ["bleu", "techno", "magie"], teams: ["A", "B", "C", "D"], ai: [],
     activeTeams: () => context.teams, isAiTeam: (p) => context.ai.includes(p), loadProfile: () => ({ name: "Nox", avatar: "techno" }),
     onlinePlayer: (p) => p === "A" ? { name: "Ana", avatar: "magie" } : null
   });
@@ -607,4 +614,104 @@ test("le menu Terrains présente les cartes officielles et des champions de la V
   });
   ["monde.webp", "monde-portrait.webp", "monde-nuages.webp"].forEach((f) => assert.ok(fs.existsSync(file(f)), `Image absente : ${f}`));
   Array.from(source.matchAll(/\bel\("([a-z-]+)"\)/g), (m) => m[1]).forEach((id) => assert.ok(html.includes(`id="${id}"`), `Élément absent : #${id}`));
+});
+
+/* ---------- mode Histoire ---------- */
+
+function storyPage() {
+  const box = Object.assign({ console, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, requestAnimationFrame: () => 0, addEventListener() {}, removeEventListener() {},
+    dispatchEvent: () => true, alert() {}, confirm: () => false }, require("../server/dom").createPage({ luxeriaVersion: "v0.1" }));
+  box.window = box.self = box;
+  const context = vm.createContext(box);
+  ["data.js", "maps.js", "app.js", "story.js"].forEach((f) => vm.runInContext(read(f), context));
+  return (code) => JSON.parse(vm.runInContext("JSON.stringify((() => {" + code + "})())", context));
+}
+
+test("Histoire : chaque chemin de recrues donne douze combats jouables", () => {
+  const run = storyPage();
+  const bad = run(`
+    const D = LuxStory.data, bad = [], size = { rampage: 3, quad: 4, classic: 5 };
+    if (D.FIGHTS.length !== 12) bad.push("nombre de combats");
+    const walk = (side, group, i) => {
+      if (i > 11) return;
+      const r = { fight: i, group }, f = D.fightOf(r, side), where = side + " " + i + " " + group;
+      if (!mapIdsForMode(f.mode).includes(f.map)) bad.push("carte " + where);
+      if (f.foes.length !== (f.mode === "quad" ? 3 : 1) || f.names.length !== f.foes.length) bad.push("équipes " + where);
+      f.foes.forEach((t) => { if (t.length !== size[f.mode] || !teamRolesUnique(t) || t.some((id) => !D.CAST.includes(id))) bad.push("adversaires " + where + " : " + t); });
+      if (new Set(group.map(charRole)).size < size[f.mode]) bad.push("groupe trop petit " + where);
+      if (i === 11 && f.foes[0].some((id) => group.includes(id))) bad.push("recrue en finale " + where);
+      if (i % 3 !== 2 || i === 11) { walk(side, group, i + 1); return; }
+      const C = D.choices(r, side);
+      if (C.length !== 2 || C.some((id) => group.includes(id) || !f.foes.some((t) => t.includes(id)))) bad.push("recrues " + where + " : " + C);
+      C.forEach((id) => walk(side, group.concat(id), i + 1));
+    };
+    walk("art", D.SIDES.art.team, 0); walk("bete", D.SIDES.bete.team, 0);
+    return bad;`);
+  assert.deepEqual(bad, []);
+  const plan = run("return LuxStory.data.FIGHTS.map((f) => [f.mode, f.level, !!f.mods, f.plus || 0].join())");
+  assert.deepEqual([plan[2], plan[11], plan.filter((p) => p.includes("true")).length], ["rampage,confirme,true,0", "rampage,extreme,false,1", 1]);
+});
+
+test("Histoire : une victoire compte une fois, une défaite ne coûte rien", () => {
+  const run = storyPage();
+  const go = (fight, group, winner, hard) => run(`
+    const old = JSON.parse(localStorage.getItem("luxeriaStory") || "{}");
+    localStorage.setItem("luxeriaStory", JSON.stringify({ runs: { art: { fight: ${fight}, group: ${JSON.stringify(group)}, hard: ${!!hard} } }, done: old.done || { art: 0, bete: 0 }, title: old.title }));
+    state = defaultState(); state.winner = "${winner}"; state.story = { side: "art", fight: ${fight}, hard: ${!!hard} };
+    LuxStory.ended(); LuxStory.ended();
+    const p = JSON.parse(localStorage.getItem("luxeriaStory"));
+    return [p.runs.art.fight, !!p.runs.art.pick, !!p.runs.art.over, p.done.art, (LuxStory.title() || {}).name || null, LuxStory.photoWon("artiste")];`);
+  const start = ["prince", "koga", "vini"], six = start.concat("xixz", "ad", "scrab");
+  assert.deepEqual(go(0, start, "B").slice(0, 3), [0, false, false]);
+  assert.deepEqual(go(0, start, "A").slice(0, 3), [1, false, false]);
+  assert.deepEqual(go(2, start, "A").slice(0, 3), [2, true, false]);
+  assert.deepEqual(go(11, six, "A"), [11, false, true, 1, "Merci Luxeria", true]);
+  assert.deepEqual(go(11, six, "A", true), [11, false, true, 2, "Trop facile", true]);
+});
+
+test("Histoire : les mods sont annoncés, et n'abîment ni la carte ni les passages", () => {
+  const run = storyPage();
+  const out = run(`
+    setActiveMap("map1"); state = defaultState(); state.mode = "rampage"; state.phase = "playing"; state.story = { side: "art", fight: 2, mods: true, plus: 0 };
+    const T = (p, id, x, y) => ({ id: p + id, player: p, charId: id, x, y, hp: 99, dead: false, cd: 0, buffs: {}, poison: 0, stunned: 0 });
+    state.tokens = [T("A", "koga", 1, 4), T("A", "prince", 1, 5), T("B", "xixz", 13, 4), T("B", "ad", 13, 5)];
+    const where = () => state.tokens.map((t) => t.x + "," + t.y), card = JSON.stringify(GAME.maps.map1), seen = [], spots = where();
+    for (state.turnCount = 2; state.turnCount <= 14; state.turnCount++) {
+      const told = state.story.next, before = where(), walls = mapWalls().join();
+      storyRound();
+      const moved = where().every((w, i) => w !== before[i]), changed = mapWalls().join() !== walls;
+      seen.push([state.turnCount, moved, changed, state.specialCells.length > 0]);
+      if ((moved || changed) && !(told && told.round === state.turnCount)) return "non annoncé";
+    }
+    if (where().slice().sort().join() !== spots.slice().sort().join()) return "cases perdues";
+    if (mapWalls().length !== GAME.map.edgesWalls.length || new Set(mapWalls()).size !== mapWalls().length) return "murs perdus";
+    if (JSON.stringify(GAME.maps.map1) !== card) return "carte officielle modifiée";
+    state.tokens = []; const all = reachableFrom(1, 4, 400, "A").length + 1;
+    let open = 0; state.specialCells = []; for (let y = 0; y < 10; y++) for (let x = 0; x < 15; x++) if (!isVoidCell(x, y) && !GAME.map.tiles[y][x]) open++;
+    return [seen, all === open];`);
+  assert.deepEqual(out, [[2, 0, 0, 0], [3, 0, 0, 1], [4, 1, 0, 1], [5, 0, 0, 0], [6, 0, 1, 0], [7, 0, 0, 1], [8, 1, 0, 1], [9, 0, 0, 0], [10, 0, 1, 0], [11, 0, 0, 1], [12, 1, 0, 1], [13, 0, 0, 0], [14, 0, 1, 0]]
+    .map((r) => [r[0], !!r[1], !!r[2], !!r[3]]).concat() && [out[0], true]);
+  assert.deepEqual(out[0].map((r) => (r[1] ? "échange" : r[2] ? "murs" : r[3] ? "feu" : "-")), ["-", "feu", "échange", "-", "murs", "feu", "échange", "-", "murs", "feu", "échange", "-", "murs"]);
+});
+
+test("Histoire : les rivaux de la finale ont 1 PV de plus, soignables, et une partie normale l'ignore", () => {
+  const run = storyPage();
+  assert.deepEqual(run(`
+    state = defaultState(); state.story = { side: "art", fight: 11, plus: 1 };
+    const b = { charId: "braut", player: "B", hp: 11, buffs: {} }, a = { charId: "koga", player: "A", hp: 10, buffs: {} };
+    const r = [hpMax(b), hpMax(a), healToken(b, 4), b.hp, healToken(a, 4)];
+    presentMatch(); return r.concat(hpMax(b), state.story === undefined);`), [12, 10, 1, 12, 0, 11, true]);
+  ["hud3d.js", "game3d.js"].forEach((f) => assert.ok(!/charById\(t\.charId\)\.hp|\/ " \+ c\.hp/.test(read(f)), f + " : passer par hpMax()."));
+});
+
+test("Histoire : rien ne reste après elle, et les mods respectent la case de KOGA", () => {
+  const run = storyPage();
+  assert.deepEqual(run(`
+    aiDifficulty = "confirme"; presentMatch(); const kept = aiDifficulty;
+    startStory({ mode: "rampage", map: "map1", level: "extreme", teams: { A: ["prince", "koga", "vini"], B: ["braut", "abyss", "jay"] }, story: { side: "art", fight: 11, plus: 1, names: { B: "Bestiaux" } } });
+    const during = aiDifficulty; presentMatch(); return [kept, during, aiDifficulty];`), ["confirme", "extreme", "intermediaire"]);
+  assert.deepEqual(run(`
+    setActiveMap("map1"); state = defaultState(); state.mode = "rampage"; state.phase = "playing"; state.turnCount = 3; state.story = { mods: true };
+    state.specialCells = [{ x: 5, y: 5, type: "fire", ownerId: null, until: 5 }];
+    leaveKogaTile(5, 5, "block"); return [state.specialCells.length, specialCellAt(5, 5).type, movedWalls().length === GAME.map.edgesWalls.length];`), [1, "block", true]);
 });

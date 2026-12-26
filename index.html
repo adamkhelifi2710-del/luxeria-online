@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="versus.css?v=2">
   <link rel="stylesheet" href="victory.css?v=1">
   <link rel="stylesheet" href="tuto.css?v=1">
+  <link rel="stylesheet" href="story.css?v=1">
   <!-- Chargeur de modèles demandé tout de suite : le champion de l'accueil en dépend -->
   <link rel="modulepreload" href="vendor/three.js">
   <link rel="modulepreload" href="vendor/BufferGeometryUtils.js">
@@ -97,6 +98,7 @@
         <button type="button" id="home-profile" class="home-profile" title="Modifier mon profil">
           <svg class="home-profile-avatar" viewBox="0 0 68 68" aria-hidden="true"><use id="home-profile-avatar" href="#avatar-bleu"/></svg>
           <span class="home-profile-name" id="home-profile-name">Nox</span>
+          <span class="home-profile-title" id="home-profile-title"></span>
           <span class="home-profile-line" aria-hidden="true"></span>
         </button>
         <button type="button" id="home-learn" class="home-learn"><svg viewBox="0 0 120 155" aria-hidden="true"><use href="#guide-bottle"/></svg><span>Apprendre à jouer</span></button>
@@ -118,6 +120,11 @@
             <svg viewBox="18 20 68 66" aria-hidden="true">
               <path d="M23 62h13v18H23zM45.500 45h13v35h-13zM68 26h13v54H68z"/>
             </svg><span>En ligne</span>
+          </button>
+          <button type="button" role="radio" data-game-mode="story">
+            <svg viewBox="14 20 76 66" aria-hidden="true">
+              <path d="M18 27c12-3 23-1 32 5v48c-9-6-20-8-32-5zM86 27c-12-3-23-1-32 5v48c9-6 20-8 32-5z"/>
+            </svg><span>Histoire</span>
           </button>
         </div>
         <button type="button" id="home-resume" class="home-resume" hidden>Reprendre la partie</button>
@@ -234,6 +241,19 @@
     <symbol id="avatar-guide" viewBox="0 0 68 68">
       <rect width="68" height="68" fill="#205d78"/>
       <svg x="8" y="4" width="52" height="60" viewBox="0 0 120 155"><use href="#guide-bottle"/></svg>
+    </symbol>
+    <!-- Photos gagnées en terminant l'histoire (LuxStory) -->
+    <symbol id="avatar-artiste" viewBox="0 0 68 68">
+      <rect width="68" height="68" fill="#5a1f9c"/>
+      <path d="M41 27 55 9l5 4-15 18z" fill="#f3d9ff"/><path d="M54 6l8 6-4 5-8-6z" fill="#ff8de0"/>
+      <path d="M40 26c5 3 7 7 5 11-2 3-1 6-3 11-4 9-16 13-25 7S7 38 14 32c4-3 8-1 11-4 4-5 10-6 15-2z" fill="#ff5fd0"/>
+      <circle cx="31" cy="41" r="6" fill="#5a1f9c"/><path d="M19 51l5 5" stroke="#f3d9ff" stroke-width="4"/>
+    </symbol>
+    <symbol id="avatar-bestial" viewBox="0 0 68 68">
+      <rect width="68" height="68" fill="#7a2a12"/>
+      <path d="M20 27C8 25 6 14 9 7c4 7 9 9 17 11zM48 27c12-2 14-13 11-20-4 7-9 9-17 11z" fill="#fff0d8"/>
+      <path d="M34 11l6 7 9 2-1 9 6 8-8 5-3 10-9 6-9-6-3-10-8-5 6-8-1-9 9-2z" fill="#e0682a"/>
+      <path d="M20 32l11 5-8 4zM48 32l-11 5 8 4z" fill="#ffe27a"/><path d="M26 47h16l-3 6H29z" fill="#fff0d8"/>
     </symbol>
     <symbol id="avatar-magie" viewBox="0 0 68 68">
       <rect width="68" height="68" fill="#b87a14"/>
@@ -594,7 +614,13 @@
           <label class="profile-avatar"><input type="radio" name="avatar" value="techno"><svg viewBox="0 0 68 68" aria-hidden="true"><use href="#avatar-techno"/></svg><span>Techno</span></label>
           <label class="profile-avatar"><input type="radio" name="avatar" value="magie"><svg viewBox="0 0 68 68" aria-hidden="true"><use href="#avatar-magie"/></svg><span>Magie</span></label>
           <label class="profile-avatar" title="À gagner dans « Apprendre à jouer »"><input type="radio" name="avatar" value="guide"><svg viewBox="0 0 68 68" aria-hidden="true"><use href="#avatar-guide"/></svg><span class="profile-name">Guide</span><span class="profile-lock">À gagner</span></label>
+          <label class="profile-avatar" title="À gagner en terminant l'histoire avec l'équipe Artiste"><input type="radio" name="avatar" value="artiste"><svg viewBox="0 0 68 68" aria-hidden="true"><use href="#avatar-artiste"/></svg><span class="profile-name">Artiste</span><span class="profile-lock">À gagner</span></label>
+          <label class="profile-avatar" title="À gagner en terminant l'histoire avec l'équipe Bestiale"><input type="radio" name="avatar" value="bestial"><svg viewBox="0 0 68 68" aria-hidden="true"><use href="#avatar-bestial"/></svg><span class="profile-name">Bestial</span><span class="profile-lock">À gagner</span></label>
         </div>
+      </fieldset>
+      <fieldset id="profile-titles" class="profile-titles" hidden>
+        <legend class="profile-label">Titre sous mon nom</legend>
+        <div id="profile-title-list"></div>
       </fieldset>
       <button type="button" id="profile-stats" class="profile-stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4v8H3zM10 8h4v13h-4zM17 3h4v18h-4z"/></svg>Voir mes statistiques</button>
       <div class="profile-actions">
@@ -614,6 +640,8 @@
   </dialog>
 
   <!-- Apprendre à jouer : fenêtres, guide et repère -->
+  <!-- Mode Histoire : le grimoire, rempli par LuxStory -->
+  <dialog id="story-dialog" class="story-dialog" aria-labelledby="story-title"><div id="story-body"></div></dialog>
   <dialog id="tuto-dialog" class="tuto-dialog" aria-labelledby="tuto-title"><div id="tuto-body"></div></dialog>
   <div id="tuto-mark" class="tuto-mark" aria-hidden="true" hidden><b></b></div>
   <section id="tuto-guide" class="tuto-guide" aria-label="Guide" hidden>
@@ -652,6 +680,7 @@
   <script src="versus.js?v=2"></script>
   <script src="victory.js?v=1"></script>
   <script src="tuto.js?v=1"></script>
+  <script src="story.js?v=1"></script>
   <!-- Moteur 3D et chargeur de modèles, servis avec le jeu : un seul exemplaire, aucun site tiers. -->
   <script src="three.min.js?v=1" defer></script>
   <script type="module" src="vendor/boot.js?v=1"></script>

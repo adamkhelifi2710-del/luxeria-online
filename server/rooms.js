@@ -10,7 +10,7 @@ const TEAMS = ["A", "B", "C", "D"];
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 /* Pseudo et photo affichés dans le salon : jamais relayés sans contrôle. */
-const PROFILE_AVATARS = ["bleu", "techno", "magie", "guide"];
+const PROFILE_AVATARS = ["bleu", "techno", "magie", "guide", "artiste", "bestial"];
 function cleanProfile(p) {
   if (!p || typeof p !== "object" || typeof p.name !== "string") return null;
   const name = p.name.slice(0, 60).replace(/[\p{C}\s]+/gu, " ").trim().slice(0, 14).trim();

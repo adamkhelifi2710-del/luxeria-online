@@ -18,7 +18,7 @@
   function plural(n, word) { return "<b>" + n + "</b> " + word + (n > 1 ? "s" : ""); }
   function numbers(f) { return "<li>" + plural(f.d, "dégât") + "</li><li>" + plural(f.h, "soin") + "</li><li>" + plural(f.k, "élimination") + "</li>"; }
   function photo(t) {
-    return '<span class="win-pic">' + (t.avatar ? '<svg viewBox="0 0 68 68" aria-hidden="true"><use href="#avatar-' + esc(t.avatar) + '"/></svg>' : t.bot ? t.number || "?" : esc(t.name.charAt(0))) + "</span>";
+    return '<span class="win-pic">' + (t.avatar ? '<svg viewBox="0 0 68 68" aria-hidden="true"><use href="#avatar-' + esc(t.avatar) + '"/></svg>' : t.bot && (t.number || !t.of) ? t.number || "?" : esc(t.name.charAt(0))) + "</span>";
   }
   function color(p) { return "--team:var(--team-" + p.toLowerCase() + ")"; }
 
@@ -42,12 +42,12 @@
     var W = S.teams.filter(function (t) { return t.team === S.winner; })[0], star = S.best, hero = star && charById(star.id);
     box.style.setProperty("--team", W ? "var(--team-" + W.team.toLowerCase() + ")" : "#c5d3e8");
     box.classList.toggle("quad", S.teams.length > 2);
-    $("win-head").innerHTML = (W ? photo(W) : "") + '<h2 id="win-title"' + (W && W.name.length > 9 ? ' class="long"' : "") + ">" + (W ? "<small>Victoire de</small> " + esc(W.name) : "Match nul") + "</h2>";
+    $("win-head").innerHTML = (W ? photo(W) : "") + '<h2 id="win-title"' + (W && W.name.length > 9 ? ' class="long"' : "") + ">" + (W ? "<small>Victoire " + (W.of || "de") + "</small> " + esc(W.name) : "Match nul") + "</h2>";
     box.querySelector(".win-text").innerHTML = esc(S.how) + "<b>Partie de " + S.rounds + " manche" + (S.rounds > 1 ? "s" : "") + "</b>";
     $("win-star").innerHTML = hero ? "<small>Champion du match</small><strong>" + esc(hero.name) + "</strong><ul>" + numbers(star) + "</ul>" : "";
     $("win-score").innerHTML = compare(S);
     $("win-hero").innerHTML = hero ? "<small>Champion du match</small><strong>" + esc(hero.name) + "</strong><ul>" + numbers(star) + "</ul>" : "";
-    $("win-cry").innerHTML = W ? "<small>Victoire de</small><strong" + (W.name.length > 9 ? ' class="long"' : "") + ">" + esc(W.name) + "</strong>" : "";
+    $("win-cry").innerHTML = W ? "<small>Victoire " + (W.of || "de") + "</small><strong" + (W.name.length > 9 ? ' class="long"' : "") + ">" + esc(W.name) + "</strong>" : "";
   }
 
   function flash() {

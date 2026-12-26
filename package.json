@@ -6,7 +6,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check data.js && node --check maps.js && node --check app.js && node --check anim3d.js && node --check heroes3d.js && node --check board3d.js && node --check camera3d.js && node --check flask3d.js && node --check play3d.js && node --check game3d.js && node --check hud3d.js && node --check versus.js && node --check victory.js && node --check tuto.js && node --check menu3d.js && node --check worlds.js && node --check showcase.js && node --check terrains.js && node --check menufx.js && node --check draft.js && node --check decks.js && node --check server.js && node --check server/dom.js && node --check server/engine.js && node --check server/host.js && node --check server/rooms.js && node --check server/static.js",
+    "check": "node --check data.js && node --check maps.js && node --check app.js && node --check anim3d.js && node --check heroes3d.js && node --check board3d.js && node --check camera3d.js && node --check flask3d.js && node --check play3d.js && node --check game3d.js && node --check hud3d.js && node --check versus.js && node --check victory.js && node --check tuto.js && node --check story.js && node --check menu3d.js && node --check worlds.js && node --check showcase.js && node --check terrains.js && node --check menufx.js && node --check draft.js && node --check decks.js && node --check server.js && node --check server/dom.js && node --check server/engine.js && node --check server/host.js && node --check server/rooms.js && node --check server/static.js",
     "test:smoke": "node --test tests/smoke.test.js",
     "test:online": "node --test tests/online.test.js",
     "test": "npm run check && node --test tests/smoke.test.js tests/online.test.js"

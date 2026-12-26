@@ -83,7 +83,7 @@ body.victory-on #hud * { pointer-events: none !important; }
 .win-players[hidden] { display: none; }
 .win-btns { display: flex; gap: calc(24 * var(--u)); }
 .win-box button, .win-box button:hover { flex: 1 1 0; box-sizing: border-box; min-height: max(46px, calc(92 * var(--u))); margin: 0; padding: 0 calc(20 * var(--u)); border: 0; border-radius: 0; background: rgba(5, 18, 32, 0.8); box-shadow: inset 0 0 0 max(1px, calc(3 * var(--u))) rgba(255, 255, 255, 0.35); color: #fff; font: 700 max(15px, calc(34 * var(--u)))/1.1 var(--font); letter-spacing: 0; text-transform: none; cursor: pointer; }
-.win-box #win-rematch { flex-grow: 1.4; background: linear-gradient(#ffe9ac, #efb23c); box-shadow: 0 calc(6 * var(--u)) 0 #8d5a12; color: #2b1a02; font-size: max(16px, calc(42 * var(--u))); }
+.win-box #win-rematch, .win-box #win-rematch[hidden] + #win-close { flex-grow: 1.4; background: linear-gradient(#ffe9ac, #efb23c); box-shadow: 0 calc(6 * var(--u)) 0 #8d5a12; color: #2b1a02; font-size: max(16px, calc(42 * var(--u))); }
 .win-box button[hidden] { display: none; }
 .win-box button:hover:not(:disabled) { filter: brightness(1.12); }
 .win-box #win-rematch:disabled { background: rgba(5, 18, 32, 0.8); box-shadow: inset 0 0 0 max(2px, calc(5 * var(--u))) var(--team); color: #fff; opacity: 1; cursor: default; }

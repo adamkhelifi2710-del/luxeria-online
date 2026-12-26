@@ -120,7 +120,9 @@
     var fire = left >= 0 && left <= 2 ? '<span class="chip k-fire">' + (left <= 1 ? "Le feu avance à la fin de la manche" : "Le feu avance dans " + left + " manches") + "</span>" : "";
     var rain = state.healingBlocked ? '<span class="chip k-poison">Purple Rain : soins bloqués</span>' : "";
     put("hud-turn", "<strong>" + esc(name) + "</strong><small>" + esc(sub) + "</small>");
-    put("hud-alerts", fire + rain);
+    var mod = storyOn() && state.phase === "playing" && !state.winner && state.story.next;
+    var storm = mod ? '<span class="chip k-fire">' + MOD_NAMES[mod.kind] + " à la prochaine manche</span>" : "";
+    put("hud-alerts", storm + fire + rain);
     $("hud-banner").style.setProperty("--team", TEAM[state.winner && state.winner !== "draw" ? state.winner : team] || TEAM.A);
     $("hud-banner").classList.toggle("mine", acting() && !placing);
     var net = $("hud-net"), bad = lanMode && onlineLinkState !== "on", slow = lanMode && !bad && onlinePing > 300;
@@ -147,8 +149,8 @@
           (noReserveMode() ? "" : '<span class="obj" title="PV de l\'objectif">◆ ' + Math.max(0, state.objectives[p]) + "</span>") + "</header>";
         T.forEach(function (t) {
           var c = charById(t.charId), hp = hpOf(t), E = effects(t);
-          h += '<button class="mate' + (t.id === selectedTokenId ? " sel" : "") + (LuxView.play && LuxView.play.inspected === t.id ? " seen" : "") + (t.stunned > 0 ? " off" : "") + '" data-act="token" data-id="' + t.id + '" title="' + esc(c.name + " · " + hp + "/" + c.hp + " PV") + '">' + face(t.charId, t.player) +
-            '<span class="who"><b>' + esc(c.name) + "</b>" + hpBar(hp, c.hp) + "</span><em>" + hp + "</em>" +
+          h += '<button class="mate' + (t.id === selectedTokenId ? " sel" : "") + (LuxView.play && LuxView.play.inspected === t.id ? " seen" : "") + (t.stunned > 0 ? " off" : "") + '" data-act="token" data-id="' + t.id + '" title="' + esc(c.name + " · " + hp + "/" + hpMax(t) + " PV") + '">' + face(t.charId, t.player) +
+            '<span class="who"><b>' + esc(c.name) + "</b>" + hpBar(hp, hpMax(t)) + "</span><em>" + hp + "</em>" +
             (t.cd > 0 ? '<i class="cd" title="Capacité dans ' + t.cd + ' tour(s)">' + t.cd + "</i>" : "") + (E.length ? '<i class="dots">' + E.slice(0, 4).map(function (e) { return '<u class="' + e.c + '"></u>'; }).join("") + "</i>" : "") + "</button>";
         });
         if (R.length) {
@@ -183,7 +185,7 @@
     var c = charById(t.charId), ok = acting() && isTurnOf(t.player), A = abilityStatus(t), S = swapStatus(t), hp = hpOf(t);
     var steps = ok && !busy ? movementBudget(t) : 0, M = play3 ? play3.moves() : [], K = play3 ? play3.strikes() : [], canMove = ok && M.length > 0, foes = play3 ? play3.targets.length : 0, canHit = ok && K.length > 0;
     put("hud-card", '<button class="big" data-act="card" data-c="' + t.charId + '" title="Ouvrir la fiche">' + face(t.charId, t.player) + "</button><div><h3 style=\"--c:" + (CAST_COLORS[t.charId] || "#fff") + '">' + esc(c.name) + "<small>" + esc(roleLabel(c.role)) + "</small></h3>" +
-      hpBar(hp, c.hp) + '<p class="num"><b>' + hp + "</b> / " + c.hp + " PV <span title=\"Dégâts d'attaque\">⚔ " + previewDamage(t, null) + '</span><span title="Portée">◎ ' + c.range + '</span><span title="Déplacement">➤ ' + movementOf(t) + '</span></p><p class="fx">' + chips(t) + "</p></div>");
+      hpBar(hp, hpMax(t)) + '<p class="num"><b>' + hp + "</b> / " + hpMax(t) + " PV <span title=\"Dégâts d'attaque\">⚔ " + previewDamage(t, null) + '</span><span title="Portée">◎ ' + c.range + '</span><span title="Déplacement">➤ ' + movementOf(t) + '</span></p><p class="fx">' + chips(t) + "</p></div>");
     var h = slot("move", "move", "Déplacer", "1", { on: f === "move", off: !canMove, tag: canMove ? String(steps) : "", tip: canMove ? "N'afficher que les déplacements : " + steps + " case(s)" : !ok ? "Ce n'est pas son tour." : "Aucun déplacement possible" }) +
       slot("attack", "attack", "Attaquer", "2", { on: f === "attack", off: !canHit, cls: "red" + (canHit && !foes && !pendingAbility ? " dim" : ""), tag: canHit && foes && !pendingAbility ? String(foes) : "", tip: !canHit ? (!ok ? "Ce n'est pas son tour." : "Attaque déjà portée ou impossible") : foes ? foes + " cible(s) à portée" : "Aucune cible à portée d'ici" });
     h += slot("ability", t.charId, c.ability.name, "3", { cls: "gold" + (A.auto ? " auto" : ""), on: !!pendingAbility && pendingAbility.tokenId === t.id, off: !A.ready, cd: t.cd > 0 ? t.cd : 0, tag: A.auto ? "passif" : t.charId === "betta" ? "×" + (state.bettaCharges || 0) : "", tip: (A.ready ? "" : A.reason + " — ") + c.ability.desc });
@@ -218,9 +220,9 @@
     var id = LuxView.play && LuxView.play.inspected, t = id && tokenById(id);
     if (!t || t.dead) { put("hud-foe", "", "panel"); return; }
     var c = charById(t.charId), hp = hpOf(t);
-    put("hud-foe", '<button class="x" data-act="unsee" aria-label="Fermer">×</button><header>' + face(t.charId, t.player) + "<div><h3 style=\"--c:" + (CAST_COLORS[t.charId] || "#fff") + '">' + esc(c.name) + "<small>" + esc(roleLabel(c.role)) + " · " + esc(teamLabel(t.player)) + "</small></h3>" + hpBar(hp, c.hp) + "</div></header>" +
-      '<p class="num"><b>' + hp + "</b> / " + c.hp + " PV <span>⚔ " + previewDamage(t, null) + "</span><span>◎ " + c.range + "</span><span>➤ " + movementOf(t) + '</span></p><p class="fx">' + chips(t) + "</p>" +
-      '<p class="abi">' + icon(t.charId) + "<b>" + esc(c.ability.name) + "</b>" + (t.cd > 0 ? "<em>dans " + t.cd + " tour(s)</em>" : "") + '</p><button class="more" data-act="card" data-c="' + t.charId + '" data-hp="' + t.hp + '">Fiche complète</button>', "panel on");
+    put("hud-foe", '<button class="x" data-act="unsee" aria-label="Fermer">×</button><header>' + face(t.charId, t.player) + "<div><h3 style=\"--c:" + (CAST_COLORS[t.charId] || "#fff") + '">' + esc(c.name) + "<small>" + esc(roleLabel(c.role)) + " · " + esc(teamLabel(t.player)) + "</small></h3>" + hpBar(hp, hpMax(t)) + "</div></header>" +
+      '<p class="num"><b>' + hp + "</b> / " + hpMax(t) + " PV <span>⚔ " + previewDamage(t, null) + "</span><span>◎ " + c.range + "</span><span>➤ " + movementOf(t) + '</span></p><p class="fx">' + chips(t) + "</p>" +
+      '<p class="abi">' + icon(t.charId) + "<b>" + esc(c.ability.name) + "</b>" + (t.cd > 0 ? "<em>dans " + t.cd + " tour(s)</em>" : "") + '</p><button class="more" data-act="card" data-c="' + t.charId + '" data-hp="' + t.hp + '" data-max="' + hpMax(t) + '">Fiche complète</button>', "panel on");
     $("hud-foe").style.setProperty("--team", TEAM[t.player]);
   }
 
@@ -289,7 +291,7 @@
       if (e.off) { e.off = false; e.style.display = ""; }
       c = charById(t.charId);
       var F = effects(t), sig = v + "|" + t.cd + "|" + F.map(function (f) { return f.c; }).join() + "|" + (aimed[t.id] || "");
-      if (e.sig !== sig) { e.sig = sig; e.innerHTML = "<b>" + v + "</b>" + hpBar(v, c.hp) + (F.length ? "<i>" + F.slice(0, 4).map(function (f) { return '<u class="' + f.c + '"></u>'; }).join("") + "</i>" : "") + (aimed[t.id] ? "<em>" + aimed[t.id] + "</em>" : ""); e.className = "tag3" + (aimed[t.id] ? t.player === state.turn ? " aim ally" : " aim" : ""); }
+      if (e.sig !== sig) { e.sig = sig; e.innerHTML = "<b>" + v + "</b>" + hpBar(v, hpMax(t)) + (F.length ? "<i>" + F.slice(0, 4).map(function (f) { return '<u class="' + f.c + '"></u>'; }).join("") + "</i>" : "") + (aimed[t.id] ? "<em>" + aimed[t.id] + "</em>" : ""); e.className = "tag3" + (aimed[t.id] ? t.player === state.turn ? " aim ally" : " aim" : ""); }
       var k = Math.max(0.72, Math.min(1.15, 15 / p.d));
       /* une étiquette ne passe jamais sous le bandeau */
       spots.push({ e: e, x: p.x, y: Math.max(p.y, tagTop), k: k, d: p.d });
@@ -324,7 +326,7 @@
       if (info.reflect) h = "<b>" + esc(n) + '</b><span class="cut">Reflet : le coup vous revient</span>';
     } else if (info && info.wall) h = "<b>Mur</b><span>l'attaquer le détruit</span>";
     else if (info && info.path) h = "<b>" + info.steps + "</b><span>case(s) sur " + info.budget + "</span>" + (info.fire ? '<span class="cut">feu : −' + info.fire + " PV</span>" : "");
-    else if (info && info.token) { var t = info.token, c = charById(t.charId); h = "<b>" + esc(c.name) + "</b><span>" + hpOf(t) + "/" + c.hp + " PV</span>" + chips(t); }
+    else if (info && info.token) { var t = info.token, c = charById(t.charId); h = "<b>" + esc(c.name) + "</b><span>" + hpOf(t) + "/" + hpMax(t) + " PV</span>" + chips(t); }
     else if (cell && !editMode) h = ground(cell);
     put("hud-tip", h, h ? "on" : "");
   }
@@ -371,7 +373,7 @@
       else { LuxView.play.inspect(LuxView.play.inspected === t.id ? null : t.id); LuxView.show(t.id); }
     },
     enter: function (d) { var e = (state.reserve[d.p] || [])[+d.i]; if (e) fieldFromReserve(d.p, e); },
-    card: function (d) { openCharDialog(charById(d.c), d.hp ? +d.hp : undefined); },
+    card: function (d) { openCharDialog(charById(d.c), d.hp ? +d.hp : undefined, +d.max || undefined); },
     unsee: function () { LuxView.play.inspect(null); },
     view: function (d) { LuxView.set(d.view); },
     drawer: function (d) { drawer(d.n); },

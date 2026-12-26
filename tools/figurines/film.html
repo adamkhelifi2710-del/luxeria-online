@@ -1,0 +1,104 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Studio : figurines animées</title>
+<!-- Boucles de l'avant-match (figurines/*-repos.webp et *-joie.webp), filmées sur les vrais modèles.
+     node tools/figurines/studio.mjs, puis http://localhost:4191/tools/figurines/film.html (?id=braut : lui seul). -->
+<body style="background:#345;color:#fff;font:20px sans-serif">
+<p id="log">Préparation…</p>
+<script src="/data.js"></script>
+<script src="/anim3d.js"></script>
+<script src="/heroes3d.js"></script>
+<script src="/three.min.js"></script>
+<script type="module" src="/vendor/boot.js"></script>
+<script>
+const say = (t) => { document.getElementById("log").textContent = t; };
+/* les dix champions de la V0.1, seuls jouables */
+const IDS = ["abyss", "ad", "braut", "cazou", "jay", "koga", "prince", "scrab", "vini", "xixz"];
+const FPS = 12, SIZE = 380, QUALITY = 0.6, PACE = { repos: 1.4, joie: 1 }, WIDE = { repos: 1, joie: 1.4 },   // cadre élargi vers le haut et les côtés : même valeur dans versus.css
+  TURN = { "": 0, or: 0.28, violet: -0.28 };   // chacun regarde un peu l'adversaire
+/* Assemble des images WebP en une seule, animée : chaque image ne garde que la zone utile. */
+function movie(shots, ms, side) {
+  const parts = [], text = (s) => [...s].map((c) => c.charCodeAt(0)), n24 = (v) => [v & 255, v >> 8 & 255, v >> 16 & 255], n32 = (v) => [...n24(v), v >>> 24];
+  const chunk = (tag, ...data) => { const len = data.reduce((s, d) => s + d.length, 0); parts.push(text(tag), n32(len), ...data); if (len & 1) parts.push([0]); };
+  chunk("VP8X", [0x12, 0, 0, 0], n24(side - 1), n24(side - 1));
+  chunk("ANIM", [0, 0, 0, 0, 0, 0]);
+  for (const s of shots) {
+    let at = 12; const keep = [];
+    while (at < s.data.length) {
+      const tag = String.fromCharCode(...s.data.subarray(at, at + 4)), len = new DataView(s.data.buffer).getUint32(at + 4, true), end = at + 8 + len + (len & 1);
+      if (/^(ALPH|VP8 |VP8L)$/.test(tag)) keep.push(s.data.subarray(at, end));
+      at = end;
+    }
+    chunk("ANMF", n24(s.x / 2), n24(s.y / 2), n24(s.w - 1), n24(s.h - 1), n24(ms), [3], ...keep);      // 3 : remplace, puis efface
+  }
+  const size = parts.reduce((s, p) => s + p.length, 0);
+  return new Blob([text("RIFF"), n32(size + 4), text("WEBP"), ...parts].map((p) => p instanceof Uint8Array ? p : new Uint8Array(p)));
+}
+
+const pad = Object.assign(document.createElement("canvas"), { width: SIZE, height: SIZE }), pen = pad.getContext("2d", { willReadFrequently: true });
+async function shot(from) {
+  const SIZE = pad.width = pad.height = from.width;
+  pen.drawImage(from, 0, 0);
+  const p = pen.getImageData(0, 0, SIZE, SIZE).data; let x0 = SIZE, y0 = SIZE, x1 = 0, y1 = 0;
+  for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) if (p[(y * SIZE + x) * 4 + 3] > 8) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const cut = !x0 || !y0 || x1 === SIZE - 1 || y1 === SIZE - 1;
+  x0 &= ~1; y0 &= ~1;
+  const c = Object.assign(document.createElement("canvas"), { width: x1 - x0 + 1, height: y1 - y0 + 1 });
+  c.getContext("2d").drawImage(pad, -x0, -y0);
+  const b = await new Promise((r) => c.toBlob(r, "image/webp", QUALITY));
+  return { x: x0, y: y0, w: c.width, h: c.height, cut, data: new Uint8Array(await b.arrayBuffer()) };
+}
+
+const report = window.report = [];
+async function go() {
+  const T = window.__THREE_MOD, q = new URLSearchParams(location.search), only = q.get("id");
+  const R = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  R.outputEncoding = T.sRGBEncoding; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.2;
+  R.setClearColor(0, 0); R.setPixelRatio(1); R.setSize(SIZE, SIZE, false);
+  document.body.append(R.domElement);
+  /* mêmes lumières et même cadre que studio.html */
+  const S = new T.Scene();
+  S.add(new T.HemisphereLight(0xbfe6ff, 0x1b3a5c, 0.85));
+  [[0xfff0d8, 1.75, -2, 5, 3.6], [0x4fdcff, 1.5, 3.4, 2.6, -3]].forEach(([c, i, x, y, z]) => {
+    const l = new T.DirectionalLight(c, i); l.position.set(x, y, z); S.add(l);
+  });
+  const cam = new T.PerspectiveCamera(18, 1, 0.1, 40), d = 1 / Math.tan(9 * Math.PI / 180);
+  cam.position.set(0, 0.9 + d * Math.sin(0.12), d * Math.cos(0.12));
+  cam.lookAt(0, 0.9, 0);
+  const spin = new T.Group(); S.add(spin);
+  const L = new window.__GLTFLoader();
+  L.setMeshoptDecoder(window.__MeshoptDecoder);
+  for (const id of IDS.filter((c) => !only || c === only)) {
+    const a = LuxAnim.create(T, (await L.loadAsync("/models/" + id + "-rig.glb")).scene, id, "");
+    a.root.scale.setScalar(a.def.height); spin.add(a.root);
+    if (a.clips.solo) { const g = LuxAnim.guitar.mesh(T); g.scale.setScalar(LuxAnim.guitar.hold(a, g, "play")); }
+    for (const skin of ["", "or", "violet"]) for (const move of ["repos", "joie"]) {
+      say(id + " " + skin + " " + move);
+      const clip = move === "joie" ? "victory" : a.clips.solo ? "solo" : "idle";
+      const side = Math.round(SIZE * WIDE[move]), more = side - SIZE;
+      R.setSize(side, side, false);
+      cam.setViewOffset(SIZE, SIZE, -more / 2, -more, side, side);
+      a.setSkin(skin); spin.rotation.y = TURN[skin];
+      const dur = a.clips[clip].dur, n = Math.round(dur / PACE[move] * FPS), dt = dur / n, shots = [];
+      /* deux tours à blanc : tissus et mèches retrouvent alors la même place à chaque tour, la boucle est invisible */
+      a.play(clip, { restart: true, fade: 0 });
+      const eyes = (i) => { if (a.eyes) { a.eyes.tx = a.eyes.ty = 0; a.eyes.look = 99; a.eyes.blink = i === Math.floor(n * 0.6) ? 0.001 : a.eyes.blink > 0.5 ? 99 : a.eyes.blink; } };
+      for (let k = 0; k < 2; k++) for (let i = 0; i < n; i++) { eyes(-1); a.update(dt, 0); }
+      for (let i = 0; i < n; i++) {
+        eyes(i); a.update(dt, 0); R.render(S, cam);
+        shots.push(await shot(R.domElement));
+      }
+      const film = movie(shots, Math.round(dur / PACE[move] / n * 1000), side);
+      report.push([id, skin, move, n, Math.round(film.size / 1024), shots.some((s) => s.cut) ? "COUPÉ" : ""].join(" "));
+      await fetch("/?n=" + id + (skin && "-" + skin) + "-" + move, { method: "POST", body: film });
+    }
+    spin.remove(a.root);
+  }
+  say("FINI");
+}
+const wait = setInterval(() => {
+  if (!window.__THREE_MOD || !window.__GLTFLoader || !window.__MeshoptDecoder) return;
+  clearInterval(wait);
+  go().catch((e) => say("Erreur : " + e.message));
+}, 100);
+</script>

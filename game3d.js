@@ -605,7 +605,7 @@
       },
       occupied: function (x, y) { return state.tokens.some(function (t) { return !t.dead && t.x === x && t.y === y; }); },
       zones: activeTeams3d().map(function (p) { return { cells: ((map.startZones || {})[p] || []).filter(Boolean), color: teamColor3d(p) }; }),
-      edges: map.edgesWalls || [],
+      edges: mapWalls(),
       ark: (state.arkWalls || []).filter(function (w) { return w && w.key && !veiled("wall", 0, 0, w.key); }).map(function (w) { return w.key; }),
       crates: (state.walls || []).filter(Boolean),
       domes: (state.guardZones || []).filter(function (z) { return z && !veiled("dome", z.x, z.y); }).map(function (z) { return { x: z.x, y: z.y, color: teamColor3d(z.player) }; }),
@@ -793,7 +793,7 @@
         gTokens.add(g);
 
         var ch = charById(t.charId);
-        var maxHp = ch ? ch.hp : t.hp;
+        var maxHp = ch ? hpMax(t) : t.hp;
         m = tokenMeshes[t.id] = {
           id: t.id, g: g,
           body: g.userData.body || null,
@@ -862,7 +862,7 @@
   /* Contenu de la carte : l'éditeur peut la modifier sans changer son nom. */
   function mapSignature() {
     var m = GAME.maps[state.mapName] || GAME.map || {};
-    return JSON.stringify([m.cols, m.rows, m.tiles, m.edgesWalls, m.fireCells, m.healCells, m.speedCells, m.voidCells, m.startZones]);
+    return JSON.stringify([m.cols, m.rows, m.tiles, mapWalls(), m.fireCells, m.healCells, m.speedCells, m.voidCells, m.startZones]);
   }
 
   function computeStaticSig() {

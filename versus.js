@@ -9,6 +9,9 @@
 
   var FIGURES = ["abyss", "ad", "ark", "betta", "braut", "calix", "cazou", "dicrum", "fakie", "guard", "jay", "koga", "moms", "prince", "ranium", "rapido", "scrab", "se7en", "vini", "xixz"];
   var SKIN = { A: "-or", B: "-violet" };              // comme TEAM_SKIN en partie
+  /* Champions filmés (tools/figurines/film.html) : « repos » en boucle, « joie » quand l'équipe est prête. */
+  var FILMED = ["abyss", "ad", "braut", "cazou", "jay", "koga", "prince", "scrab", "vini", "xixz"];
+  var CALM = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var box = document.getElementById("versus-dialog"), stage = document.getElementById("versus-stage");
   var until = 0, clock = 0, closing = 0, opts = null, leaving = false;
 
@@ -16,13 +19,13 @@
     var c = charById(id);
     if (!c) return "";
     var art = FIGURES.indexOf(id) >= 0
-      ? '<img src="figurines/' + id + (SKIN[team] || "") + '.webp" alt="" draggable="false">'
+      ? '<span class="vs-fig" data-film="' + (FILMED.indexOf(id) >= 0 ? id + (SKIN[team] || "") : "") + '"><img src="figurines/' + id + (SKIN[team] || "") + '.webp" alt="" draggable="false"></span>'
       : '<span class="vs-letter" style="--cast:' + (CAST_COLORS[id] || "#c5d3e8") + '">' + esc(c.name.charAt(0)) + "</span>";
     return '<li class="' + kind + '" style="--i:' + i + '">' + art + "<b>" + esc(c.name) + "</b></li>";
   }
 
   function avatar(t) {
-    if (!t.avatar) return '<span class="vs-pic">' + (t.bot ? t.number || "?" : esc(t.name.charAt(0))) + "</span>";
+    if (!t.avatar) return '<span class="vs-pic">' + (t.bot && (t.number || !t.of) ? t.number || "?" : esc(t.name.charAt(0))) + "</span>";
     return '<span class="vs-pic"><svg viewBox="0 0 68 68" aria-hidden="true"><use href="#avatar-' + esc(t.avatar) + '"/></svg></span>';
   }
 
@@ -53,6 +56,26 @@
     return '<div class="vs-sparks" aria-hidden="true">' + html + "</div>";
   }
 
+  /* Les images animées se décodent toutes seules, hors du jeu : aucun calcul 3D ici. Chaque champion
+     prend vie quand la sienne est arrivée, titulaires d'abord ; sinon la photo reste et respire. */
+  function film(fig, move, then) {
+    var img = new Image();
+    img.className = "vs-" + move;
+    img.alt = "";
+    img.draggable = false;
+    img.onload = function () { if (fig.isConnected) { fig.appendChild(img); fig.classList.add(move); } then(); };
+    img.onerror = then;
+    img.src = "figurines/" + fig.dataset.film + "-" + move + ".webp";
+  }
+  function liven() {
+    if (CALM) return;
+    var pick = function (kind) { return Array.from(stage.querySelectorAll("." + kind + " .vs-fig")).filter(function (f) { return f.dataset.film; }); };
+    var front = pick("front"), jobs = front.map(function (f) { return [f, "repos"]; })
+      .concat(front.map(function (f) { return [f, "joie"]; }), pick("back").map(function (f) { return [f, "repos"]; }));
+    var next = function () { var j = jobs.shift(); if (j && j[0].isConnected) film(j[0], j[1], next); };
+    for (var i = 0; i < 4; i++) next();
+  }
+
   /* o : { teams, ready, left, onReady(équipe), onQuit() } */
   function show(o) {
     opts = o;
@@ -62,11 +85,14 @@
     stage.className = o.teams.length > 2 ? "quad" : "duel";
     stage.style.setProperty("--n", o.teams[0].starters.length);
     stage.innerHTML = o.teams.map(side).join("") + (o.teams.length > 2 ? "" : bolt("tall", false) + bolt("flat", true)) + sparks() + '<strong class="vs-mark">VS</strong><div class="vs-flash" aria-hidden="true"></div>';
+    var home = document.getElementById("home-layout");
+    box.querySelector(".vs-top").classList.toggle("gaucher", !!home && home.classList.contains("gaucher"));
     if (!box.open) box.showModal();
     /* entrée finie : tourner le téléphone ne la rejoue pas */
     stage.querySelectorAll(".vs-side").forEach(function (s) {
       s.addEventListener("animationend", function (e) { if (e.target === s && !leaving) s.classList.add("set"); });
     });
+    liven();
     update(o.ready, o.left);
     var first = stage.querySelector(".vs-ready:not(:disabled)");
     if (first) first.focus({ preventScroll: true });
@@ -78,6 +104,7 @@
     opts.ready = ready;
     opts.teams.forEach(function (t) {
       var b = stage.querySelector('[data-ready="' + t.team + '"]'), on = ready.indexOf(t.team) >= 0;
+      b.closest(".vs-side").classList.toggle("cheer", on);      // l'équipe se réjouit, son camp s'éclaire
       b.classList.toggle("on", on);
       b.disabled = on || !t.can;
       b.textContent = on ? "Prêt ✓" : t.can ? "Prêt" : "En attente…";
@@ -93,7 +120,7 @@
   }
 
   /* Le plateau se prépare dessous (sa première image peut figer l'écran un instant) ;
-     le versus ne s'ouvre en deux que quand les images reviennent. */
+     le versus ne s'ouvre en deux que quand les images reviennent, et pas avant que startGame() soit passé (750 ms). */
   function leave() {
     if (!box.open || leaving) return;
     leaving = true;
@@ -105,7 +132,7 @@
       var now = performance.now();
       calm = now - last < 220 ? calm + 1 : 0;
       last = now;
-      if (now - t0 < 4000 && (now - t0 < 500 || calm < 3)) { requestAnimationFrame(wait); return; }
+      if (now - t0 < 4000 && (now - t0 < 1150 || calm < 3)) { requestAnimationFrame(wait); return; }
       box.classList.add("go");
       clearTimeout(closing);
       closing = setTimeout(close, 650);

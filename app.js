@@ -144,7 +144,7 @@ function numberBots(teams, numbers) {
 function isAiTeam(player) {
   return aiMode && aiTeams.indexOf(player) >= 0;
 }
-let aiDifficulty = "intermediaire";      // ou "confirme" ; "facile" ne sert qu'au didacticiel
+let aiDifficulty = "intermediaire";      // ou "confirme" ; "facile" : didacticiel, "extreme" : finale de l'histoire
 let aiRunning = false;
 let aiAutoChoice = undefined;
 
@@ -731,6 +731,9 @@ function load() {
 
 const charById = (id) => GAME.characters.find((c) => c.id === id);
 const tokenById = (id) => state.tokens.find((t) => t.id === id);
+/* PV maximum d'un pion : sa fiche, plus le bonus des adversaires renforcés de l'histoire.
+   Toujours passer par ici pour un champion en jeu, jamais par charById(...).hp. */
+const hpMax = (t) => charById(t.charId).hp + (state.story && state.story.plus && t.player !== "A" ? state.story.plus : 0);
 
 function roleLabel(role) {
   const labels = {
@@ -1510,9 +1513,20 @@ function edgeWalled(x1, y1, x2, y2) {
   if (x1 === x2 && y1 === y2) return false;
   if (Math.abs(x1 - x2) + Math.abs(y1 - y2) !== 1) return false;
   const key = edgeKey(x1, y1, x2, y2);
-  if (GAME.edgeSet.has(key)) return true;
+  if (mapWall(key)) return true;
   if ((state.arkWalls || []).some((w) => w && w.key === key)) return true;
   return false;
+}
+
+/* Murs de la carte. Le mod « Murs mouvants » de l'histoire les remplace dans l'état,
+   jamais dans GAME.maps : la carte officielle reste intacte. */
+let _storyWalls = { rev: null, set: null };
+function mapWalls() { return state.story && state.story.walls || GAME.map.edgesWalls || []; }
+function mapWall(key) {
+  const s = state.story;
+  if (!s || !s.walls) return GAME.edgeSet.has(key);
+  if (_storyWalls.rev !== s.rev) _storyWalls = { rev: s.rev, set: new Set(s.walls) };
+  return _storyWalls.set.has(key);
 }
 
 function arkWallBetween(x1, y1, x2, y2) {
@@ -1859,7 +1873,7 @@ function renderDecks() {
 const dialog = document.getElementById("char-dialog");
 document.getElementById("dialog-close").addEventListener("click", () => dialog.close());
 
-function openCharDialog(c, currentHp) {
+function openCharDialog(c, currentHp, max = c.hp) {
   const cnt = document.getElementById("char-dialog-content");
   const cc = CAST_COLORS[c.id] || "#c5d3e8";
   cnt.style.setProperty("--card-color", cc);
@@ -1873,7 +1887,7 @@ function openCharDialog(c, currentHp) {
       </div>
     </div>
     <div class="char-stats">
-      <span>PV ${currentHp != null ? `${currentHp}/${c.hp}` : c.hp}</span><span>ATQ ${c.atk}</span><span>DÉP ${c.mouvement}</span><span>PORTÉE ${c.range}</span>
+      <span>PV ${currentHp != null ? `${currentHp}/${max}` : c.hp}</span><span>ATQ ${c.atk}</span><span>DÉP ${c.mouvement}</span><span>PORTÉE ${c.range}</span>
     </div>
     <div class="char-ability"><strong>${esc(c.ability.name)}</strong> — ${esc(c.ability.desc)}</div>
     ${c.passive && c.passive.name ? `<div class="char-passive"><strong>Passif : ${esc(c.passive.name)}</strong> — ${esc(c.passive.desc)}</div>` : ""}
@@ -2202,14 +2216,131 @@ function versusTeams() {
     return {
       team: p, starters, me: mine,
       reserve: (state.decks[p] || []).filter((id) => !starters.includes(id)),
-      bot: who.bot, number: who.number, avatar: who.avatar, name: who.name,
+      bot: who.bot, of: who.of, number: who.number, avatar: who.avatar, name: who.name,
       can: onlineMode ? mine : !isAiTeam(p)
     };
   });
 }
 
+/* ---------- Mode Histoire ----------
+   story.js raconte et choisit le combat ; tout ce qui touche aux règles est ici.
+   state.story = { side, fight, hard, plus, mods, names } accompagne la partie : elle se
+   sauvegarde et se reprend comme les autres. `plus` : PV en plus pour les adversaires. */
+function storyOn() { return !!state.story && !onlineMode && !buildMode && !(starterDialog && starterDialog.open); }
+let storyLevel = false;                 // niveau d'IA choisi par l'histoire : une autre partie ne le garde pas
+function startStory(cfg) {
+  const teams = cfg.mode === "quad" ? TEAMS : ["A", "B"];
+  setAiTeams(teams.slice(1));
+  humanTeams = ["A"];
+  aiDifficulty = cfg.level;
+  storyLevel = true;
+  buildMode = null;
+  setActiveMap(cfg.map);
+  state = defaultState();
+  state.mode = cfg.mode;
+  undoStack = [];
+  deselect();
+  pendingAbility = pendingSpawn = pendingReplaceChoice = pendingDeathTile = null;
+  teams.forEach((p) => {
+    state.decks[p] = cfg.teams[p].slice();
+    state.starters[p] = cfg.mode === "classic" ? (cfg.starters && p === "A" ? cfg.starters : cfg.teams[p]).slice(0, 3) : cfg.teams[p].slice();
+  });
+  state.story = cfg.story;
+  hideHome();
+  presentMatch(true);
+}
+
+/* Mods : pluie de feu (manches 3, 7…), grand échange (4, 8…), murs mouvants (6, 10…).
+   Chacun est annoncé une manche avant, dans state.story.next. */
+const STORY_MODS = { 3: "fire", 0: "swap", 2: "walls" };
+const MOD_NAMES = { fire: "Pluie de feu", swap: "Grand échange", walls: "Murs mouvants" };
+function stormCells() { const n = state.story && state.story.next; return n && n.kind === "fire" ? n.cells : []; }
+function shuffled(list) {
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function storyRound() {
+  const s = state.story;
+  if (!s || !s.mods || state.winner) return;
+  const now = state.turnCount, due = s.next;
+  s.next = null;
+  state.specialCells = (state.specialCells || []).filter((c) => !c.until || c.until > now);
+  if (due && due.round === now) playMod(due);
+  const kind = now + 1 >= 3 && (now + 1 !== 2) ? STORY_MODS[(now + 1) % 4] : null;
+  if (!kind) return;
+  s.next = { round: now + 1, kind };
+  if (kind === "fire") {
+    const free = [];
+    for (let y = 0; y < GAME.map.rows; y++) for (let x = 0; x < GAME.map.cols; x++) {
+      if (!GAME.map.tiles[y][x] && !isVoidCell(x, y) && !isHealCell(x, y) && !isSpeedCell(x, y) && !specialCellAt(x, y) && !isFire(x, y)) free.push([x, y]);
+    }
+    s.next.cells = shuffled(free).slice(0, 10);
+  }
+  log(MOD_NAMES[kind] + " à la prochaine manche !");
+}
+function playMod(mod) {
+  if (mod.kind === "fire") {
+    mod.cells.forEach(([x, y]) => {
+      if (specialCellAt(x, y)) return;
+      state.specialCells.push({ x, y, type: "fire", ownerId: null, until: state.turnCount + 2 });
+      fxCell(x, y, "fire");
+    });
+    log("Pluie de feu : des cases brûlent pendant 2 manches.");
+  } else if (mod.kind === "swap") {
+    const alive = shuffled(state.tokens.filter((t) => !t.dead)), spots = alive.map((t) => [t.x, t.y]);
+    alive.forEach((t, i) => { [t.x, t.y] = spots[(i + 1) % spots.length]; fxCell(t.x, t.y, "portal"); });
+    log("Grand échange : tous les champions changent de place.");
+  } else {
+    state.story.walls = movedWalls();
+    state.story.rev = state.turnCount + "-" + Math.random();
+    log("Murs mouvants : les murs changent de place.");
+  }
+}
+/* Autant de murs qu'avant, ailleurs ; aucun mur ne coupe le terrain en deux. */
+function movedWalls() {
+  const { cols, rows, tiles } = GAME.map, count = mapWalls().length, all = [];
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    if (x + 1 < cols) all.push(edgeKey(x, y, x + 1, y));
+    if (y + 1 < rows) all.push(edgeKey(x, y, x, y + 1));
+  }
+  const open = (x, y) => x >= 0 && y >= 0 && x < cols && y < rows && tiles[y][x] !== 1 && !isVoidCell(x, y) && (specialCellAt(x, y) || {}).type !== "block";
+  /* Nombre de zones séparées : les cases vides de KOGA peuvent déjà en isoler une. */
+  const zones = (walls) => {
+    const seen = new Set();
+    let n = 0;
+    for (let sy = 0; sy < rows; sy++) for (let sx = 0; sx < cols; sx++) {
+      if (!open(sx, sy) || seen.has(String([sx, sy]))) continue;
+      n++;
+      seen.add(String([sx, sy]));
+      const queue = [[sx, sy]];
+      while (queue.length) {
+        const [x, y] = queue.pop();
+        [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
+          const k = String([x + dx, y + dy]);
+          if (!open(x + dx, y + dy) || seen.has(k) || walls.has(edgeKey(x, y, x + dx, y + dy))) return;
+          seen.add(k); queue.push([x + dx, y + dy]);
+        });
+      }
+    }
+    return n;
+  };
+  const walls = new Set(), before = zones(walls);
+  for (const key of shuffled(all)) {
+    if (walls.size >= count) break;
+    walls.add(key);
+    if (zones(walls) !== before) walls.delete(key);
+  }
+  return Array.from(walls);
+}
+
 let versusRun = null;                    // le versus affiché ; un ancien n'agit plus
-function presentMatch() {
+function presentMatch(story) {
+  if (story !== true) {
+    delete state.story;
+    if (storyLevel) aiDifficulty = "intermediaire";
+    storyLevel = false;
+  }
   /* Dernier contrôle : l'arène 15×15 n'accueille que les parties à 4 équipes. */
   const fits = mapIdsForMode(currentMode());
   if (fits.length && !fits.includes(GAME.activeMap)) {
@@ -2225,7 +2356,7 @@ function presentMatch() {
     LuxVersus.update(ready);
     if (!activeTeams().every((p) => ready.includes(p))) return;
     LuxVersus.leave();
-    setTimeout(startGame, 60);            // laisse « Préparation du terrain… » s'afficher
+    setTimeout(startGame, 750);           // laisse l'équipe se réjouir d'être prête
   };
   LuxVersus.show({ teams: versusTeams(), ready, onReady: check, onQuit: quitVersus });
   setTimeout(() => activeTeams().filter(isAiTeam).forEach(check), 1700);
@@ -2257,6 +2388,7 @@ function resumeGame() {
   setAiTeams(s.ai);
   humanTeams = (s.humans || ["A", "B"]).slice();
   aiDifficulty = s.difficulty || "intermediaire";
+  storyLevel = !!state.story;
   buildMode = null;
   renderBuildBanner();
   hideHome();
@@ -2319,7 +2451,7 @@ function startGame() {
         }
         const c = charById(charId);
         if (!c) return;
-        state.reserve[player].push({ charId, hp: c.hp });
+        state.reserve[player].push({ charId, hp: hpMax({ charId, player }) });
       });
     });
     log("Phase de placement : chaque équipe doit placer son objectif puis ses 3 titulaires dans sa zone.");
@@ -2377,7 +2509,7 @@ function updateHeartbeat() {
   if (!el) return;
   const tok = tokenById(selectedTokenId);
   const c = tok && !tok.dead ? charById(tok.charId) : null;
-  const ratio = c && c.hp > 0 ? tok.hp / c.hp : null;
+  const ratio = c && c.hp > 0 ? tok.hp / hpMax(tok) : null;
   const key = ratio === null ? "idle" : ratio > 0.6 ? "blue" : ratio > 0.3 ? "yellow" : "red";
   const [core, soft, line] = HB_PALETTE[key];
   el.style.setProperty("--hb-core", core);
@@ -2418,6 +2550,7 @@ function renderBoard() {
   if (window.LuxVictory && !state.winner) LuxVictory.close();
   if (state.winner && !tutorial) {
     finalizeGameStats();
+    if (window.LuxStory) LuxStory.ended();
     if (window.LuxVictory) LuxVictory.show(matchSummary());
   }
 
@@ -2530,7 +2663,7 @@ function placeAt(x, y) {
       player,
       x,
       y,
-      hp: c.hp,
+      hp: hpMax({ charId, player }),
       dead: false,
       cd: 0,
       hasMoved: false,
@@ -2633,7 +2766,7 @@ function handleTokenClick(t) {
     return;
   }
   if (state.phase === "placement" || state.winner) {
-    openCharDialog(charById(t.charId), t.hp);
+    openCharDialog(charById(t.charId), t.hp, hpMax(t));
     return;
   }
   if (selectedTokenId) {
@@ -2645,7 +2778,7 @@ function handleTokenClick(t) {
   }
   if (t.player === state.turn && !t.dead) {
     if ((t.stunned || 0) > 0) {
-      openCharDialog(charById(t.charId), t.hp);
+      openCharDialog(charById(t.charId), t.hp, hpMax(t));
       return;
     }
     if (selectedTokenId === t.id) {
@@ -2655,7 +2788,7 @@ function handleTokenClick(t) {
     selectToken(t.id);
     return;
   }
-  openCharDialog(charById(t.charId), t.hp);
+  openCharDialog(charById(t.charId), t.hp, hpMax(t));
 }
 
 function cellClick(x, y) {
@@ -2900,8 +3033,15 @@ function isBurned(x, y) {
   return burnedCellSet().has(x + "," + y);
 }
 
-/* Couche qui va s'embraser : prévenue un tour (complet) à l'avance. */
+/* Cases qui vont brûler : le prochain palier et la pluie de feu annoncée. */
 function dangerCellSet() {
+  const rain = stormCells(), ring = shrinkDangerSet();
+  if (!rain.length) return ring;
+  const set = new Set(rain.map(([x, y]) => x + "," + y));
+  return { size: ring.size + set.size, has: (k) => set.has(k) || ring.has(k) };
+}
+/* Couche qui va s'embraser : prévenue un tour (complet) à l'avance. */
+function shrinkDangerSet() {
   var mapSet = {};
   var arr = [];
   try {
@@ -3017,7 +3157,7 @@ function kogaDeathZone(x, y, player) {
   /* IA : l'ordinateur choisit tout seul la case laissée par KOGA (feu pour
      punir les adversaires proches, sinon obstacle). Aucune fenêtre bloquante. */
   if (aiMode && isAiTeam(player)) {
-    if (aiDifficulty === "confirme") { leaveKogaTile(x, y, aiKogaTile(x, y, player)); return; }
+    if (aiStrong()) { leaveKogaTile(x, y, aiKogaTile(x, y, player)); return; }
     const nearEnemy = state.tokens.some((t) =>
       !t.dead && isAiTeam(t.player) === false && t.player !== player
         && Math.abs(t.x - x) <= 1 && Math.abs(t.y - y) <= 1);
@@ -3047,7 +3187,9 @@ function kogaDeathZone(x, y, player) {
 
 function leaveKogaTile(x, y, type) {
   const labels = { block: "case vide (impassable)", heal: "case soin", fire: "case en feu", speed: "case de vitesse" };
-  (state.specialCells = state.specialCells || []).push({ x, y, type, ownerId: null });
+  /* le feu d'une pluie (mode Histoire) laisse la place à la case de KOGA */
+  state.specialCells = (state.specialCells || []).filter((c) => !(c.until && c.x === x && c.y === y));
+  state.specialCells.push({ x, y, type, ownerId: null });
   log(`KOGA laisse une ${labels[type]} sur sa case de mort (${x + 1}, ${y + 1}).`);
   fxCell(x, y, type === "block" ? "earth" : type === "heal" ? "aura" : type === "speed" ? "gold" : "objective");
 }
@@ -3117,7 +3259,7 @@ function calixCanPlace(x, y, player, fromTok) {
 /* Un soin (case, JAY, A.D., BETTA, MOM'S, KOGA) dissipe toutes les couches. */
 function healToken(tok, amount, source, healer) {
   if (!tok || tok.dead || amount <= 0) return 0;
-  const max = charById(tok.charId).hp;
+  const max = hpMax(tok);
   if (tok.hp >= max) return 0;
   // Purple Rain de PRINCE : aucun soin n'est possible sur le terrain.
   if (state.healingBlocked) {
@@ -3224,9 +3366,9 @@ function applyPoisonDamage(tok) {
 function kogaAttackHeal(k) {
   if (!k || k.dead) return;
   const c = charById(k.charId);
-  if (!c || c.id !== "koga" || k.hp >= c.hp) return;
+  if (!c || c.id !== "koga" || k.hp >= hpMax(k)) return;
   if (healToken(k, 1, undefined, "koga") > 0) {
-    log(`KOGA récupère 1 PV après son attaque (${k.hp}/${c.hp} PV).`);
+    log(`KOGA récupère 1 PV après son attaque (${k.hp}/${hpMax(k)} PV).`);
   }
 }
 
@@ -3254,7 +3396,7 @@ function healCellKindAt(x, y) {
 
 function healCellOnStop(tok) {
   if (!tok || tok.dead || tok.healCellUsed) return;
-  const max = charById(tok.charId).hp;
+  const max = hpMax(tok);
   const sp = specialCellAt(tok.x, tok.y);
   const isSpecial = !!sp && sp.type === "heal";
   if (!isSpecial && !isHealCell(tok.x, tok.y)) return;
@@ -3629,7 +3771,7 @@ async function handleReserveReplacementOnDeath(deadToken) {
 function rampageHealAllies(team) {
   state.tokens.forEach((t) => {
     if (t.dead || t.player !== team) return;
-    const max = charById(t.charId).hp;
+    const max = hpMax(t);
     const before = t.hp;
     t.hp = Math.min(max, t.hp + 3);
     if (t.hp > before) {
@@ -3905,7 +4047,7 @@ function dropAbility() {
 }
 
 function adTargets(tok) {
-  return state.tokens.filter((t) => !t.dead && t.player === tok.player && t.hp < charById(t.charId).hp &&
+  return state.tokens.filter((t) => !t.dead && t.player === tok.player && t.hp < hpMax(t) &&
     inStraightLine(tok.x, tok.y, t.x, t.y, 4) && hasClearLoS(tok.x, tok.y, t.x, t.y));
 }
 /* Pourquoi la capacité ne servirait à rien d'ici ("" = elle peut être lancée). */
@@ -4234,7 +4376,7 @@ function computeWoundedAllyTargets(tok, dist) {
   state.tokens.forEach((t) => {
     if (t.dead || t.player !== tok.player) return;
     if (t.id === tok.id) return;
-    if (t.hp >= charById(t.charId).hp) return;
+    if (t.hp >= hpMax(t)) return;
     if (distanceCheb(tok.x, tok.y, t.x, t.y) <= dist) pendingAbility.targets.push(t.id);
   });
 }
@@ -4305,7 +4447,7 @@ async function resolvePendingOnCell(x, y) {
       return;
     }
     const key = edgeKey(tok.x, tok.y, x, y);
-    if ((state.arkWalls || []).some((w) => w && w.key === key) || GAME.edgeSet.has(key)) {
+    if ((state.arkWalls || []).some((w) => w && w.key === key) || mapWall(key)) {
       alert("Un mur existe déjà sur ce côté.");
       return;
     }
@@ -4383,7 +4525,7 @@ async function resolvePendingOnCell(x, y) {
       alert("Choisissez un allié blessé éclairé.");
       return;
     }
-    const maxHp = charById(target.charId).hp;
+    const maxHp = hpMax(target);
     const missing = maxHp - target.hp;
     const max = Math.min(MOMS_MAX_TRANSFUSION, tok.hp - 1, missing);
     if (max < 1) {
@@ -4397,7 +4539,7 @@ async function resolvePendingOnCell(x, y) {
     const amount = await askChoicePrompt({
       icon: "🩸",
       title: "Transfusion",
-      text: `Combien de PV MOM'S cède-t-elle à ${charById(target.charId).name} ?\nElle a ${tok.hp}/${charById(tok.charId).hp} PV, la cible a ${target.hp}/${maxHp} PV.`,
+      text: `Combien de PV MOM'S cède-t-elle à ${charById(target.charId).name} ?\nElle a ${tok.hp}/${hpMax(tok)} PV, la cible a ${target.hp}/${maxHp} PV.`,
       hint: "MOM'S doit conserver au moins 1 PV.",
       cancel: "Annuler",
       options
@@ -4419,7 +4561,7 @@ async function resolvePendingOnCell(x, y) {
       busy = false;
       fxCell(target.x, target.y, "aura");
       log(
-        `MOM'S donne ${amount} PV à ${charById(target.charId).name} (${target.hp}/${maxHp} PV). MOM'S : ${tok.hp}/${charById(tok.charId).hp} PV.`
+        `MOM'S donne ${amount} PV à ${charById(target.charId).name} (${target.hp}/${maxHp} PV). MOM'S : ${tok.hp}/${hpMax(tok)} PV.`
       );
       renderBoard();
     });
@@ -4507,7 +4649,7 @@ async function resolvePendingOnCell(x, y) {
     }
     const target = state.tokens.find((t) => t.x === x && t.y === y && pa.targets.includes(t.id));
     if (!target) {
-      const full = state.tokens.some((t) => t.x === x && t.y === y && t.player === tok.player && t.hp >= charById(t.charId).hp);
+      const full = state.tokens.some((t) => t.x === x && t.y === y && t.player === tok.player && t.hp >= hpMax(t));
       alert(full ? "Ce champion a déjà tous ses PV." : "Cible invalide.");
       return;
     }
@@ -4847,6 +4989,7 @@ function endPlayerTurn() {
     const completedRound = state.turnCount;
     state.turnCount++;
     applyShrinkRound(completedRound);
+    storyRound();
   }
 
   /* Le dôme de GUARD dure 3 manches complètes (A+B). Le décompte se fait au
@@ -4898,7 +5041,7 @@ function endPlayerTurn() {
         fxCell(t.x, t.y, "aura");
         const allies = state.tokens.filter((a) => !a.dead && a.player === side && distanceCheb(t.x, t.y, a.x, a.y) <= 2);
         allies.forEach((a) => {
-          if (a.hp < charById(a.charId).hp) {
+          if (a.hp < hpMax(a)) {
             if (healToken(a, 1, "aura de JAY", "jay") > 0) {
               log(`JAY soigne ${charById(a.charId).name} de 1 PV.`);
             }
@@ -4921,7 +5064,7 @@ function endPlayerTurn() {
           t.bettaOwnerId = null;
           log(`L'Enchantement de BETTA sur ${charById(t.charId).name} s'arrête : BETTA n'est plus en jeu.`);
         } else {
-          if (t.hp < charById(t.charId).hp) {
+          if (t.hp < hpMax(t)) {
             if (healToken(t, 1, "Enchantement de BETTA", "betta") > 0) {
               log(`${charById(t.charId).name} régénère 1 PV (Enchantement de BETTA).`);
             }
@@ -4940,10 +5083,10 @@ function endPlayerTurn() {
       if (healCellKindAt(t.x, t.y) && isBurned(t.x, t.y) && !t.healCellUsed) {
         if (t.poison > 0) clearPoison(t, "case soin (brûlée)");
         t.healCellUsed = true;
-      } else if (healCellKindAt(t.x, t.y) && !t.healCellUsed && t.hp < charById(t.charId).hp && !isBurned(t.x, t.y)) {
+      } else if (healCellKindAt(t.x, t.y) && !t.healCellUsed && t.hp < hpMax(t) && !isBurned(t.x, t.y)) {
         if (healToken(t, 1, "case soin") > 0) {
           t.healCellUsed = true;
-          log(`${charById(t.charId).name} récupère 1 PV sur la case soin (${t.hp}/${charById(t.charId).hp} PV).`);
+          log(`${charById(t.charId).name} récupère 1 PV sur la case soin (${t.hp}/${hpMax(t)} PV).`);
         }
       }
       // Régénération passive de MOM'S : si hp < 10 et TOUS les alliés encore vivants
@@ -4953,7 +5096,7 @@ function endPlayerTurn() {
         if (t.hp < 10 && t.hp < mc.hp) {
             const alliesAllFull = state.tokens
               .filter((a) => !a.dead && a.player === side && a.id !== t.id)
-              .every((a) => a.hp >= charById(a.charId).hp);
+              .every((a) => a.hp >= hpMax(a));
           if (alliesAllFull) {
             const before = t.hp;
             t.hp = Math.min(10, t.hp + 1);
@@ -5056,6 +5199,7 @@ document.getElementById("reserve-block").addEventListener("click", () => {
 document.getElementById("win-close").addEventListener("click", () => {
   if (window.LuxVictory) LuxVictory.close();
   if (typeof showHome === "function") showHome();
+  if (state.story && state.winner && !onlineMode && window.LuxStory) LuxStory.open();
 });
 
 /* ---------- Réserve / remplacements ---------- */
@@ -5216,7 +5360,7 @@ function commitSpawnPlacement(x, y) {
 function changeHP(id, delta) {
   const tok = tokenById(id);
   if (!tok) return;
-  const max = charById(tok.charId).hp;
+  const max = hpMax(tok);
   tok.hp = Math.max(0, Math.min(max, tok.hp + delta));
   if (tok.hp <= 0 && !tok.dead) {
     tok.dead = true;
@@ -5657,7 +5801,7 @@ function teamIdentity(team) {
     const p = onlinePlayer(team);
     return p ? { name: p.name || "Joueur", avatar: photo(p.avatar), bot: false } : bot(onlineRoom && (onlineRoom.botNumbers || {})[team]);
   }
-  if (isAiTeam(team)) return bot(botNumbers[team]);
+  if (isAiTeam(team)) return storyOn() && (state.story.names || {})[team] ? { name: state.story.names[team], of: "des", avatar: null, bot: true, number: null } : bot(botNumbers[team]);
   const humans = activeTeams().filter((p) => !isAiTeam(p)), rank = humans.indexOf(team);
   if (rank === 0) { const own = loadProfile(); return { name: own.name || "Joueur", avatar: photo(own.avatar), bot: false }; }
   return { name: humans.length > 2 ? "Invité " + rank : "Invité", avatar: null, bot: false };
@@ -6346,7 +6490,7 @@ function onlineRenderWin() {
   const btn = document.getElementById("win-rematch"), info = document.getElementById("win-players");
   if (!btn) return;
   const on = onlineMode && !!state.winner && !!onlineRoom;
-  btn.hidden = !state.winner || (onlineMode && !on);
+  btn.hidden = !state.winner || (onlineMode && !on) || storyOn();   // l'histoire enchaîne par « win-close »
   info.hidden = !on;
   if (!on) { btn.disabled = false; btn.textContent = "Rejouer"; return; }
   const votes = onlineRoom.rematch || [], here = onlineRoom.players.filter((p) => p.status === "on" || p.status === "off");
@@ -6520,6 +6664,8 @@ const AI_DIFF = {
 
 const AI_PASSIVE = ["koga", "xixz"]; // passifs : aucune capacité manuelle
 
+function aiStrong() { return aiDifficulty === "confirme" || aiDifficulty === "extreme"; }
+
 function teamsForMode(s) { return s && s.mode === "quad" ? TEAMS : ["A", "B"]; }
 
 /* Adversaire « principal » de l'IA : en 1v1 c'est l'autre équipe, en 4J
@@ -6600,7 +6746,7 @@ function aiOnDeath(s, target) {
   if (s.mode === "rampage") {
     (s.tokens || []).forEach((t) => {
       if (t.dead || t.player !== target.player) return;
-      t.hp = Math.min(charById(t.charId).hp, t.hp + 3);
+      t.hp = Math.min(hpMax(t), t.hp + 3);
     });
   }
 }
@@ -6622,7 +6768,7 @@ function aiApplyDamage(s, target, amount, source, terrain) {
   }
   /* Passif KOGA : récupère 1 PV à chaque attaque qui inflige des dégâts. */
   if (source && source.charId === "koga" && dealt > 0 && source.id !== target.id && !source.dead && !s.healingBlocked) {
-    const kMax = charById(source.charId).hp;
+    const kMax = hpMax(source);
     source.hp = Math.min(kMax, source.hp + 1);
   }
   if (target.hp <= 0) { target.dead = true; aiOnDeath(s, target); }
@@ -6702,7 +6848,7 @@ function aiEvaluate(s, me, aggro, cfg) {
 
   const champVal = (t) => {
     const c = charById(t.charId);
-    const frac = c.hp ? t.hp / c.hp : 0;
+    const frac = c.hp ? t.hp / hpMax(t) : 0;
     return 1.8 + 0.18 * c.atk + (cfg && cfg.hurt || 0.95) * frac;
   };
     myAlive.forEach((t) => (v += champVal(t)));
@@ -6713,7 +6859,7 @@ function aiEvaluate(s, me, aggro, cfg) {
       if (t.charId !== "jay") return;
       myAlive.forEach((o) => {
         if (o === t) return;
-        if (distanceCheb(t.x, t.y, o.x, o.y) <= 2) v += (o.hp < charById(o.charId).hp ? 0.7 : 0.2);
+        if (distanceCheb(t.x, t.y, o.x, o.y) <= 2) v += (o.hp < hpMax(o) ? 0.7 : 0.2);
       });
     });
 
@@ -6727,7 +6873,7 @@ function aiEvaluate(s, me, aggro, cfg) {
         const d = distanceCheb(t.x, t.y, myNexus.x, myNexus.y);
         v -= 0.55 * aggro * Math.max(0, 7 - d);
         /* un adversaire qui peut frapper notre objectif : l'affaiblir passe avant le reste */
-        if (cfg && cfg.guard && d <= charById(t.charId).range + 1) v -= cfg.guard * (0.4 + t.hp / charById(t.charId).hp);
+        if (cfg && cfg.guard && d <= charById(t.charId).range + 1) v -= cfg.guard * (0.4 + t.hp / hpMax(t));
       });
       /* et quelqu'un doit revenir le défendre */
       if (cfg && cfg.guard) {
@@ -6759,8 +6905,8 @@ function aiEvaluate(s, me, aggro, cfg) {
      a davantage de PV à récupérer que nous (on lui coupe ses soins). */
   if (s.healingBlocked) {
     let mm = 0, fm = 0;
-    myAlive.forEach((t) => { mm += Math.max(0, charById(t.charId).hp - t.hp); });
-    foeAlive.forEach((t) => { fm += Math.max(0, charById(t.charId).hp - t.hp); });
+    myAlive.forEach((t) => { mm += Math.max(0, hpMax(t) - t.hp); });
+    foeAlive.forEach((t) => { fm += Math.max(0, hpMax(t) - t.hp); });
     v += 0.22 * (fm - mm);
   }
 
@@ -6859,7 +7005,7 @@ function aiEvaluate(s, me, aggro, cfg) {
     v -= 1.2 * aggro * (laggard / maxD);
     v -= 0.65 * dispersion;
     enemies.forEach((e) => {
-      const mx = charById(e.charId).hp;
+      const mx = hpMax(e);
       if (mx > 0 && e.hp < mx) v += 0.6 * aggro * (1 - e.hp / mx);
     });
   }
@@ -6969,7 +7115,7 @@ function aiAbilityOptions(s, me, tk) {
         if (x < 0 || y < 0 || x >= GAME.map.cols || y >= GAME.map.rows) return;
         if (aiWithState(s, () => objectiveCellAt(x, y))) return;
         const key = edgeKey(tk.x, tk.y, x, y);
-        if (GAME.edgeSet.has(key)) return;
+        if (mapWall(key)) return;
         if ((s.arkWalls || []).some((w) => w && w.key === key)) return;
         add({ cell: [x, y] });
       });
@@ -7016,7 +7162,7 @@ function aiAbilityOptions(s, me, tk) {
     case "ad": {
       (s.tokens || []).forEach((t) => {
         if (t.dead || t.player !== me) return;
-        if (t.hp >= charById(t.charId).hp) return;
+        if (t.hp >= hpMax(t)) return;
         if (!inStraightLine(tk.x, tk.y, t.x, t.y, 4)) return;
         if (aiWithState(s, () => hasClearLoS(tk.x, tk.y, t.x, t.y))) add({ cell: [t.x, t.y] });
       });
@@ -7052,9 +7198,9 @@ function aiAbilityOptions(s, me, tk) {
     case "moms": {
       (s.tokens || []).forEach((t) => {
         if (t.dead || t.player !== me || t.id === tk.id) return;
-        if (t.hp >= charById(t.charId).hp) return;
+        if (t.hp >= hpMax(t)) return;
         if (distanceCheb(tk.x, tk.y, t.x, t.y) > 2) return;
-        const max = Math.min(MOMS_MAX_TRANSFUSION, tk.hp - 1, charById(t.charId).hp - t.hp);
+        const max = Math.min(MOMS_MAX_TRANSFUSION, tk.hp - 1, hpMax(t) - t.hp);
         if (max >= 1) add({ cell: [t.x, t.y], amount: max });
       });
       break;
@@ -7149,7 +7295,7 @@ function aiApplyAbility(s, tk, me, ab) {
       });
       (s.tokens || []).forEach((t) => {
         if (t.dead || t.player !== me || t.id === tk.id) return;
-        if (t.hp < charById(t.charId).hp && Math.abs(t.x - tk.x) <= 1 && Math.abs(t.y - tk.y) <= 1) bonus += 1.0;
+        if (t.hp < hpMax(t) && Math.abs(t.x - tk.x) <= 1 && Math.abs(t.y - tk.y) <= 1) bonus += 1.0;
       });
       return bonus;
     }
@@ -7168,7 +7314,7 @@ function aiApplyAbility(s, tk, me, ab) {
     case "jay": {
       tk.jayAura = true; tk.jayAuraTurns = 8;
       const hurt = (s.tokens || []).filter(
-        (t) => !t.dead && t.player === me && t.hp < charById(t.charId).hp && distanceCheb(tk.x, tk.y, t.x, t.y) <= 2
+        (t) => !t.dead && t.player === me && t.hp < hpMax(t) && distanceCheb(tk.x, tk.y, t.x, t.y) <= 2
       ).length;
       let bonus = 1.0 + 0.8 * hurt;
       /* JAY : cooldown faible. En facile/normal on l'active en continu ; en
@@ -7186,7 +7332,7 @@ function aiApplyAbility(s, tk, me, ab) {
       let bonus = 2.0;
       const foes = (s.tokens || []).filter((t) => !t.dead && t.player === foe);
       let lowest = 1;
-      foes.forEach((t) => { lowest = Math.min(lowest, t.hp / charById(t.charId).hp); });
+      foes.forEach((t) => { lowest = Math.min(lowest, t.hp / hpMax(t)); });
       if (lowest <= 0.34) bonus += 1.2;                          // adversaire bien entamé
       if (foes.some((t) => (t.poison || 0) > 0)) bonus += 1.0;   // synergie RANIUM
       return bonus;
@@ -7218,7 +7364,7 @@ function aiApplyAbility(s, tk, me, ab) {
     }
     case "ad": {
       const target = (s.tokens || []).find((t) => !t.dead && t.x === cell[0] && t.y === cell[1]);
-      if (target && !s.healingBlocked) target.hp = Math.min(charById(target.charId).hp, target.hp + 4);
+      if (target && !s.healingBlocked) target.hp = Math.min(hpMax(target), target.hp + 4);
       tk.cd = 5;
       return 0;
     }
@@ -7249,7 +7395,7 @@ function aiApplyAbility(s, tk, me, ab) {
          encerclé (un adversaire qui fuit avec peu de PV). */
       let bonus = 0.4;
       if (target) {
-        const frac = target.hp / charById(target.charId).hp;
+        const frac = target.hp / hpMax(target);
         if (frac <= 0.34) bonus += 1.2;
         if (target.hp <= 2) bonus += 1.0;
       }
@@ -7273,7 +7419,7 @@ function aiApplyAbility(s, tk, me, ab) {
       const target = (s.tokens || []).find((t) => !t.dead && t.x === cell[0] && t.y === cell[1]);
       let healed = 0;
       if (target) {
-        const amt = Math.min(ab.amount || 1, tk.hp - 1, charById(target.charId).hp - target.hp);
+        const amt = Math.min(ab.amount || 1, tk.hp - 1, hpMax(target) - target.hp);
         if (amt > 0) { tk.hp -= amt; target.hp += amt; healed = amt; }
       }
       tk.cd = 4;
@@ -7328,7 +7474,7 @@ function aiApplyAbility(s, tk, me, ab) {
             if (distanceCheb(ccx, ccy, mcx, mcy) <= 2) bonus += 1.2;
           }
         } else if (tp === "heal") {
-          const hurtAlly = (s.tokens || []).some((t) => !t.dead && t.player === me && t.hp < charById(t.charId).hp && distanceCheb(ccx, ccy, t.x, t.y) <= 1);
+          const hurtAlly = (s.tokens || []).some((t) => !t.dead && t.player === me && t.hp < hpMax(t) && distanceCheb(ccx, ccy, t.x, t.y) <= 1);
           if (hurtAlly) bonus += 1.6;
           if (myObj && distanceCheb(ccx, ccy, myObj.x, myObj.y) <= 2) bonus += 1.0;
         } else if (tp === "speed") {
@@ -7520,7 +7666,7 @@ function aiScorePlan(s, me, p, cfg) {
         (t) => !t.dead && t.x === p.target[0] && t.y === p.target[1]
       );
       if (victim) {
-        const mx = charById(victim.charId).hp;
+        const mx = hpMax(victim);
         if (mx > 0 && victim.hp < mx) sc += 0.9 + 0.6 * (1 - victim.hp / mx);
         const support = (s.tokens || []).filter(
           (a) => !a.dead && a.player === me && a.id !== p.tokenId &&
@@ -7534,7 +7680,11 @@ function aiScorePlan(s, me, p, cfg) {
 }
 
 function aiChoosePlan(me, diff) {
-  if (diff === "confirme") {
+  if (diff === "extreme" && !isQuad()) {
+    aiReadTempo();
+    return aiDeepPlan(aiLightClone(state), me);
+  }
+  if (diff === "confirme" || diff === "extreme") {
     aiReadTempo();
     return aiBestPlan(aiLightClone(state), me).plan;
   }
@@ -7659,6 +7809,7 @@ function aiSoonBurned() {
   if (next && (AI_W.later || left <= AI_W.soon)) {
     shrinkCellsFor(next).forEach(([x, y]) => out.set(x + "," + y, left <= 1 ? 1.5 : left <= AI_W.soon ? 0.8 : AI_W.later * 2));
   }
+  stormCells().forEach(([x, y]) => out.set(x + "," + y, 1.5));
   return out;
 }
 
@@ -7717,15 +7868,15 @@ function aiJudge(me, soon) {
       v += 0.45 * friends.filter((a) => distanceCheb(t.x, t.y, a.x, a.y) <= 1).length;
       if (near === 2) v += 0.5; else if (near < 2) v -= 0.5;
     }
-    if (t.charId === "koga" && friends.some((a) => aiGap(t, a) <= 2 && (aiHasTrait(a.charId, "protecteur") || charById(a.charId).hp > 10))) v += 0.6;
+    if (t.charId === "koga" && friends.some((a) => aiGap(t, a) <= 2 && (aiHasTrait(a.charId, "protecteur") || hpMax(a) > 10))) v += 0.6;
     if (t.charId === "scrab") v += near >= 3 ? 0.4 : near <= 1 ? -0.6 : 0;
     if (t.charId === "jay" && t.jayAura && !state.healingBlocked) mine.forEach((a) => {
-      if (distanceCheb(t.x, t.y, a.x, a.y) <= 2) v += a.hp < charById(a.charId).hp ? 0.7 : 0.1;
+      if (distanceCheb(t.x, t.y, a.x, a.y) <= 2) v += a.hp < hpMax(a) ? 0.7 : 0.1;
     });
     /* rester dans le feu coûte 1 PV par tour, et plus la sortie est loin, plus on y reste */
     if (isFire(t.x, t.y)) v -= Math.min(worth(t), AI_W.fire + AI_W.deep * aiFireDepth(t.x, t.y) + (t.hp <= 1 ? AI_W.life : 0));
     else if (soon.has(t.x + "," + t.y)) v -= soon.get(t.x + "," + t.y);
-    else if (healCellKindAt(t.x, t.y) && t.hp < charById(t.charId).hp && !state.healingBlocked) v += 0.8;
+    else if (healCellKindAt(t.x, t.y) && t.hp < hpMax(t) && !state.healingBlocked) v += 0.8;
     if (t.poison > 0) v -= t.poison * 2;
   });
   foes.forEach((t) => {
@@ -7799,7 +7950,7 @@ function aiPressure(attackers, defenders, objective) {
     })());
     const far = steps[t.y * cols + t.x];
     if (far >= 99) return;
-    sum += c.atk * (0.5 + 0.5 * t.hp / c.hp) / (1 + far / c.mouvement);
+    sum += c.atk * (0.5 + 0.5 * t.hp / hpMax(t)) / (1 + far / c.mouvement);
   });
   return sum * (1 + AI_W.need * Math.pow(Math.max(0, 20 - hp) / 10, 2));
 }
@@ -7844,7 +7995,7 @@ function aiCazouDrops(tk, enemy) {
 
 /* Ce que l'utilisateur conseille pour chaque capacité, une fois le champion sur sa case. */
 function aiAdvice(tk, ab, me) {
-  const max = (t) => charById(t.charId).hp;
+  const max = (t) => hpMax(t);
   const alive = state.tokens.filter((t) => !t.dead);
   const mine = alive.filter((t) => t.player === me), foes = alive.filter((t) => t.player !== me);
   const near = foes.reduce((d, f) => Math.min(d, aiGap(tk, f)), 99);
@@ -7925,13 +8076,16 @@ function aiAllPlans(me) {
 
 function aiRatePlan(s, me, p, soon) {
   const s2 = aiLightClone(s);
-  return aiWithState(s2, () => {
+  return aiWithState(s2, () => aiPlayPlan(s2, me, p) + aiJudge(me, soon));
+}
+/* Joue le coup dans la copie en cours ; rend l'intérêt propre du geste. */
+function aiPlayPlan(s2, me, p) {
     const tk = aiTok(s2, p.tokenId);
     let extra = 0;
     if (p.burn) tk.hp -= p.burn;
     if (p.to) {
       tk.x = p.to[0]; tk.y = p.to[1];
-      if (healCellKindAt(tk.x, tk.y) && !s2.healingBlocked) tk.hp = Math.min(charById(tk.charId).hp, tk.hp + 1);
+      if (healCellKindAt(tk.x, tk.y) && !s2.healingBlocked) tk.hp = Math.min(hpMax(tk), tk.hp + 1);
     }
     if (p.target) {
       aiResolveAttack(s2, tk, p.target[0], p.target[1]);
@@ -7942,8 +8096,7 @@ function aiRatePlan(s, me, p, soon) {
       const usual = aiApplyAbility(s2, tk, me, p.ability);
       extra += advice === null ? usual * 0.5 : advice * AI_W.advice;
     }
-    return aiJudge(me, soon) + extra;
-  });
+    return extra;
 }
 
 function aiBestPlan(s, me) {
@@ -7959,10 +8112,46 @@ function aiBestPlan(s, me) {
   });
 }
 
+/* ---------- Niveau Extrême (finale de l'histoire) ----------
+   Le Confirmé suppose le pire coup adverse ; ici, les meilleurs coups sont joués
+   jusqu'au bout : la vraie réponse de l'adversaire, puis le jugement de la position. */
+/* Réglé en parties entre IA : 69 % de victoires contre le Confirmé (45 parties). Avec
+   8 coups et 0,6, il gagnait toujours : trop fort, et deux fois plus lent. */
+const AI_DEEP = { keep: 3, trust: 0.4 };
+function aiDeepPlan(s, me) {
+  return aiWithState(s, () => {
+    const soon = aiSoonBurned();
+    aiReadFire();
+    const list = aiAllPlans(me).map((plan) => ({ plan, score: aiRatePlan(s, me, plan, soon) + Math.random() * 0.05 }));
+    list.push({ plan: null, score: aiJudge(me, soon) });
+    list.sort((a, b) => b.score - a.score);
+    let best = null;
+    list.slice(0, AI_DEEP.keep).forEach((c) => {
+      const s2 = aiLightClone(s), foe = aiOther(me);
+      const after = aiWithState(s2, () => {
+        const extra = c.plan ? aiPlayPlan(s2, me, c.plan) : 0;
+        if (aiTerminalScore(s2, me) !== null) return aiJudge(me, soon) + extra;
+        s2.activatedTokenIds = [];
+        s2.tokens.forEach((t) => { if (t.player === foe) { t.hasMoved = t.hasAttacked = t.abilityUsed = false; t.movLeft = null; t.cd = Math.max(0, t.cd - 1); } });
+        let reply = null, top = aiJudge(foe, soon);
+        aiAllPlans(foe).filter((p) => p.target || p.ability).forEach((p) => {
+          const v = aiRatePlan(s2, foe, p, soon);
+          if (v > top) { top = v; reply = p; }
+        });
+        if (reply) aiPlayPlan(s2, foe, reply);
+        return aiJudge(me, soon) + extra;
+      });
+      const score = AI_DEEP.trust * after + (1 - AI_DEEP.trust) * c.score;
+      if (!best || score > best.score) best = { plan: c.plan, score };
+    });
+    return best.plan;
+  });
+}
+
 /* Changer un blessé menacé ne coûte pas l'action du tour : on compare avec et sans. */
 function aiChooseSwap(me) {
   if (noReserveMode() || swapCooldown(me) > 0 || !(state.reserve[me] || []).length) return null;
-  const hurt = state.tokens.filter((t) => !t.dead && t.player === me && t.hp <= charById(t.charId).hp * 0.45 && swapStatus(t).ready);
+  const hurt = state.tokens.filter((t) => !t.dead && t.player === me && t.hp <= hpMax(t) * 0.45 && swapStatus(t).ready);
   if (!hurt.length) return null;
   aiReadTempo();
   const tk = hurt.sort((a, b) => a.hp - b.hp)[0];
@@ -7988,7 +8177,7 @@ function aiKogaTile(x, y, player) {
   const here = { x, y };
   const mine = state.tokens.filter((t) => !t.dead && t.player === player);
   const foes = state.tokens.filter((t) => !t.dead && t.player !== player);
-  const missing = mine.reduce((sum, t) => sum + (aiGap(t, here) <= 5 ? charById(t.charId).hp - t.hp : 0), 0);
+  const missing = mine.reduce((sum, t) => sum + (aiGap(t, here) <= 5 ? hpMax(t) - t.hp : 0), 0);
   const near = foes.reduce((d, f) => Math.min(d, aiGap(f, here)), 99);
   if (near > 2 && missing >= 5 && !isBurned(x, y)) return "heal";
   if (near > 2 && mine.some((t) => charById(t.charId).mouvement <= 2 && aiGap(t, here) <= 4)) return "speed";
@@ -8140,7 +8329,7 @@ async function aiExecutePlan(plan) {
 
   /* Simple déplacement : si une attaque vient de s'ouvrir, on en profite.
      Le Confirmé l'a déjà comparée : s'il ne frappe pas, c'est voulu. */
-  if (plan.type === "move" && aiDifficulty !== "confirme") {
+  if (plan.type === "move" && !aiStrong()) {
     const t = tokenById(plan.tokenId);
     if (t && !t.dead && !t.hasAttacked && !t.abilityUsed) {
       const ac = attackCellsOf(t).filter(([ax, ay]) => aiIsTargetCellReal(t.player, ax, ay));
@@ -8182,7 +8371,7 @@ async function aiTurnLoop() {
            state.phase === "playing" && currentActionsLeft() > 0) {
       await aiPause(AI_PLAN_START_MS);
       if (state.winner || state.turn !== me || state.phase !== "playing") break;
-      if (aiDifficulty === "confirme") {
+      if (aiStrong()) {
         const swap = aiChooseSwap(me);
         if (swap) {
           pendingSpawn = { mode: "swap", player: me, reserveIdx: swap.idx, tokenId: swap.tokenId };
@@ -8300,7 +8489,7 @@ function aiChoosePlacementCell() {
         (wallAt(x - 1, y) ? 1 : 0) + (wallAt(x + 1, y) ? 1 : 0) +
         (wallAt(x, y - 1) ? 1 : 0) + (wallAt(x, y + 1) ? 1 : 0);
       const distCenter = (c) => Math.abs(c[0] - mapCx) + Math.abs(c[1] - centerY);
-      if (diff === "confirme") {
+      if (aiStrong()) {
         cells.sort((a, b) => {
           const da = distCenter(a) - 1.0 * cover(a);
           const db = distCenter(b) - 1.0 * cover(b);
@@ -8480,7 +8669,7 @@ function aiPickStartersInDialog() {
       [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
     }
     /* Confirmé : toujours un protecteur devant et un soutien derrière. */
-    if (aiDifficulty === "confirme") {
+    if (aiStrong()) {
       const rank = (chip) => (["colosse", "soutien"].indexOf(charRole(chip.dataset.id)) >= 0 ? 0 : 1);
       shuffled.sort((a, b) => rank(a) - rank(b));
     }
@@ -8508,6 +8697,7 @@ function aiOpenMode() {
   }).then((d) => {
     if (!d) { showHome(); return; }
     aiDifficulty = d;
+    storyLevel = false;
     askChoicePrompt({
       icon: "🎮",
       title: "Mode de jeu",
@@ -9087,7 +9277,8 @@ function reloadGame() {
 var GAME_MODES = [
   { id: "local", hint: "Sur le même écran" },
   { id: "ai", hint: "Contre l'ordinateur" },
-  { id: "online", hint: "Avec un code de salon" }
+  { id: "online", hint: "Avec un code de salon" },
+  { id: "story", hint: "Quatre chapitres, deux équipes" }
 ];
 var selectedGameMode = "local";
 function setGameMode(id) {
@@ -9147,7 +9338,7 @@ var CHAMPION_ROLE_COLORS = {
 };
 /* Profil du joueur (pseudo + photo), propre à chaque appareil. */
 const PROFILE_KEY = "luxeriaProfile";
-const PROFILE_AVATARS = ["bleu", "techno", "magie", "guide"];
+const PROFILE_AVATARS = ["bleu", "techno", "magie", "guide", "artiste", "bestial"];
 const PROFILE_DEFAULT = { name: "Nox", avatar: "bleu" };
 function cleanProfile(p) {
   const name = String((p && p.name) || "").replace(/\s+/g, " ").trim().slice(0, 14).trim();
@@ -9204,8 +9395,14 @@ function initProfile() {
   document.getElementById("career-close").addEventListener("click", () => dialog.close());
   button.addEventListener("click", () => {
     profile = loadProfile();
-    const gift = form.querySelector('[name="avatar"][value="guide"]');
-    if (gift) gift.disabled = !guidePhotoWon();
+    const lock = (id, won) => { const gift = form.querySelector('[name="avatar"][value="' + id + '"]'); if (gift) gift.disabled = !won; };
+    lock("guide", guidePhotoWon());
+    ["artiste", "bestial"].forEach((id) => lock(id, !!window.LuxStory && LuxStory.photoWon(id)));
+    /* Titres gagnés dans l'histoire. */
+    const own = window.LuxStory ? LuxStory.titles() : [], worn = own.length ? LuxStory.title() : null;
+    document.getElementById("profile-titles").hidden = !own.length;
+    document.getElementById("profile-title-list").innerHTML = !own.length ? "" : [{ id: "aucun", name: "Aucun" }].concat(own).map((t) =>
+      '<label><input type="radio" name="title" value="' + t.id + '"' + (t.id === (worn ? worn.id : "aucun") ? " checked" : "") + "> " + esc(t.name) + "</label>").join("");
     input.value = profile.name;
     form.elements.avatar.value = profile.avatar;
     showCareer(false);
@@ -9219,6 +9416,8 @@ function initProfile() {
     profile = cleanProfile({ name: input.value, avatar: form.elements.avatar.value });
     try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch (e) {}
     renderProfile(profile);
+    const worn = form.querySelector('[name="title"]:checked');
+    if (worn) LuxStory.setTitle(worn.value);
   });
 }
 
@@ -9394,6 +9593,7 @@ function initHomeMenu() {
   const playMain = document.getElementById("home-play-main");
   if (playMain) playMain.addEventListener("click", (e) => {
     e.stopPropagation();
+    if (selectedGameMode === "story" && window.LuxStory) { LuxStory.start(); return; }
     hideHome();
     if (selectedGameMode === "ai") aiOpenMode();
     else if (selectedGameMode === "online") openOnlineLobby();

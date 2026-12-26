@@ -56,6 +56,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 
 - Il s'affiche avant chaque partie, revanche comprise : local, IA, en ligne, Objectif, Rampage et 4 équipes ; titulaires devant, réserve derrière, à la couleur de l'équipe.
 - Même écran : un « Prêt » par équipe. Contre l'IA : l'ordinateur est prêt seul, le pseudo et la photo du joueur s'affichent. En ligne : chacun n'a que le sien, départ automatique après 20 s.
+- Les champions bougent (repos), puis font la fête quand leur équipe est prête et que son camp s'éclaire ; sans réseau rapide, la photo respire en attendant. Mouvement réduit : photos fixes.
 - « Quitter » et Échap demandent confirmation. Un rechargement en ligne pendant le versus y ramène.
 - Pseudo de 16 lettres, téléphone vertical et horizontal, animations réduites.
 
@@ -178,6 +179,16 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - Quitter pendant une leçon, y compris pendant le tour adverse : la partie commencée avant est intacte, les statistiques n’ont pas bougé.
 - À la fin : la photo « Guide » se choisit dans « Mon profil » ; avant, elle est verrouillée.
 - PC, téléphone horizontal et vertical, gaucher.
+
+## Mode Histoire
+
+- Accueil : quatre modes visibles (PC, téléphone couché, vertical, gaucher), avec ou sans « Dernière partie » et « Reprendre la partie ».
+- Choisir une équipe, tourner la page, préparer l'équipe : deux champions de même classe ne vont jamais ensemble ; en Objectif, trois titulaires.
+- Combat 3 : pluie de feu, grand échange et murs mouvants sont annoncés une manche avant, puis visibles sur le plateau.
+- Victoire : « Continuer l'histoire » ouvre la suite ou le choix d'une recrue. Défaite : « Recommencer le combat ». Pas de « Rejouer » ici.
+- Recharger la page pendant un combat : il reprend au même point.
+- Finale : adversaires à +1 PV, dans leurs barres aussi. Puis récompenses, photo et titre dans « Mon profil ».
+- Lancer ensuite une partie normale : aucun mod, aucun PV en plus, noms habituels.
 
 ## Niveaux de l'IA
 

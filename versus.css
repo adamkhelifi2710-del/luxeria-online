@@ -46,11 +46,19 @@
 .vs-team li { position: absolute; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; animation: vs-hero 0.4s calc(0.62s + var(--i) * 0.09s) cubic-bezier(0.2, 1.3, 0.4, 1) both; }
 .vs-team .front { --w: calc(100% / var(--n)); left: calc(var(--i) * var(--w)); width: var(--w); height: 86%; }
 .vs-team .back { left: calc(16.7% + var(--i) * 33.3%); bottom: 50%; width: 33.3%; height: 50%; animation-delay: calc(0.95s + var(--i) * 0.1s); }
-.vs-team img { flex: 0 1 auto; width: 190%; min-height: 0; aspect-ratio: 1; object-fit: contain; object-position: 50% 100%; margin: 0 -45%; pointer-events: none; }
-.vs-team .front img { width: calc(560 * var(--u)); }
-.vs-team .back img { width: calc(340 * var(--u)); }
+.vs-fig { flex: 0 1 auto; width: 190%; min-height: 0; aspect-ratio: 1; margin: 0 -45%; pointer-events: none; transform-origin: 50% 96%; animation: vs-breath 2.9s calc(1.1s - var(--i) * 0.83s) ease-in-out infinite; }
+.vs-fig img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; }
+/* champion filmé : il remplace la photo, puis fait la fête quand son équipe est prête */
+.vs-fig.repos { animation: none; }
+.vs-fig .vs-joie { visibility: hidden; transform: scale(1.4); transform-origin: 50% 100%; }      /* WIDE dans tools/figurines/film.html */
+.vs-fig.repos img:not(.vs-repos):not(.vs-joie), .cheer .vs-fig.joie img:not(.vs-joie) { visibility: hidden; }
+.cheer .vs-fig.joie .vs-joie { visibility: visible; }
+.vs-side::after { content: ""; position: absolute; inset: 0; background: radial-gradient(60% 70% at var(--cx) 70%, color-mix(in srgb, var(--team) 70%, #fff), transparent); opacity: 0; pointer-events: none; }
+.vs-side.cheer::after { animation: vs-cheer 1s ease-out; }
+.vs-team .front .vs-fig { width: calc(560 * var(--u)); }
+.vs-team .back .vs-fig { width: calc(340 * var(--u)); }
 .vs-team .front::before { content: ""; position: absolute; bottom: calc(46 * var(--u)); width: 92%; height: calc(56 * var(--u)); border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--team) 80%, #fff), transparent); opacity: 0.6; }
-.vs-team img, .vs-letter, .vs-team b { position: relative; }
+.vs-fig, .vs-letter, .vs-team b { position: relative; }
 .vs-team b { flex: none; margin-top: calc(-14 * var(--u)); padding: calc(2 * var(--u)) calc(14 * var(--u)); background: rgba(5, 14, 26, 0.82); font-size: max(12px, calc(32 * var(--u))); line-height: 1.25; white-space: nowrap; }
 .vs-team .back b { order: -1; margin: 0 0 calc(-10 * var(--u)); color: #c3d6e6; font-size: max(12px, calc(22 * var(--u))); z-index: 1; }
 .vs-letter { display: grid; place-items: center; box-sizing: border-box; width: calc(190 * var(--u)); height: calc(290 * var(--u)); margin-bottom: calc(30 * var(--u)); border: max(1px, calc(3 * var(--u))) solid var(--cast); background: linear-gradient(color-mix(in srgb, var(--cast) 30%, #0a2036), #071626); color: var(--cast); font-size: calc(150 * var(--u)); font-weight: 700; line-height: 1; }
@@ -63,6 +71,7 @@
 .vs-ready.on:disabled { box-shadow: inset 0 0 0 max(2px, calc(5 * var(--u))) var(--team); color: #fff; }
 #versus-dialog button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .vs-top { position: absolute; top: calc(24 * var(--u)); left: calc(40 * var(--u)); right: calc(40 * var(--u)); z-index: 6; display: flex; align-items: center; justify-content: space-between; pointer-events: none; }
+.vs-top.gaucher { flex-direction: row-reverse; }
 #versus-quit, #versus-quit:hover { min-height: max(40px, calc(60 * var(--u))); margin: 0; padding: 0 calc(26 * var(--u)); border: 0; border-radius: 0; background: rgba(5, 18, 32, 0.8); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3); color: #fff; font-size: max(13px, calc(26 * var(--u))); letter-spacing: 0; text-transform: none; pointer-events: auto; cursor: pointer; }
 #versus-time { font-size: max(13px, calc(30 * var(--u))); font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px #000; }
 
@@ -88,7 +97,7 @@
 #versus-dialog .quad h2.long { font-size: calc(30 * var(--u)); }
 #versus-dialog .quad h2 { font-size: calc(40 * var(--u)); }
 .quad .vs-team .front { height: 100%; }
-.quad .vs-team .front img { width: calc(300 * var(--u)); }
+.quad .vs-team .front .vs-fig { width: calc(300 * var(--u)); }
 .quad .vs-team b { font-size: max(12px, calc(26 * var(--u))); }
 .quad .vs-letter { width: calc(110 * var(--u)); height: calc(160 * var(--u)); font-size: calc(84 * var(--u)); }
 .quad .vs-ready { min-width: calc(260 * var(--u)); min-height: max(40px, calc(64 * var(--u))); font-size: max(14px, calc(32 * var(--u))); }
@@ -103,8 +112,8 @@
   .duel .vs-a .vs-in { inset: 0 3% 54.5%; padding: calc(100 * var(--u)) 0 0; }
   .duel .vs-b .vs-in { inset: 54.5% 3% 0; padding: 0 0 calc(24 * var(--u)); }
   .vs-in { gap: calc(10 * var(--u)); }
-  .duel .vs-team .front img { width: calc(400 * var(--u)); }
-  .duel .vs-team .back img { width: calc(230 * var(--u)); }
+  .duel .vs-team .front .vs-fig { width: calc(400 * var(--u)); }
+  .duel .vs-team .back .vs-fig { width: calc(230 * var(--u)); }
   .duel .vs-letter { width: calc(150 * var(--u)); height: calc(210 * var(--u)); font-size: calc(110 * var(--u)); }
   .duel .back .vs-letter { width: calc(90 * var(--u)); height: calc(120 * var(--u)); font-size: calc(64 * var(--u)); }
   .vs-bolt.tall { display: none; }
@@ -127,6 +136,10 @@
 #versus-dialog.go .vs-side { animation: vs-to-a 0.55s 0.08s cubic-bezier(0.6, 0, 0.9, 0.5) both; }
 #versus-dialog.go .vs-b, #versus-dialog.go .vs-d { animation-name: vs-to-b; }
 #versus-dialog.go .vs-side * { animation: none; }
+@media (max-aspect-ratio: 1/1) {
+  #versus-dialog.go .duel .vs-a { animation-name: vs-to-top; }
+  #versus-dialog.go .duel .vs-b { animation-name: vs-to-bottom; }
+}
 #versus-dialog.go .vs-mark { animation: vs-out 0.3s both; }
 #versus-dialog.go .vs-bolt, #versus-dialog.go .vs-top, #versus-dialog.go .vs-sparks { display: none; }
 
@@ -136,8 +149,12 @@
 @keyframes vs-from-bottom { from { transform: translateY(100%); } }
 @keyframes vs-to-a { to { transform: translateX(-101%); } }
 @keyframes vs-to-b { to { transform: translateX(101%); } }
+@keyframes vs-to-top { to { transform: translateY(-101%); } }
+@keyframes vs-to-bottom { to { transform: translateY(101%); } }
 @keyframes vs-shake { 0%, 100% { transform: none; } 15% { transform: translate(-10px, 5px); } 35% { transform: translate(8px, -6px); } 55% { transform: translate(-5px, 3px); } 75% { transform: translate(3px, -2px); } }
 @keyframes vs-hero { from { opacity: 0; transform: translateY(14%) scale(0.86); } }
+@keyframes vs-breath { 50% { transform: scale(1.012, 0.985); } }
+@keyframes vs-cheer { 12% { opacity: 0.65; } }
 @keyframes vs-rise { from { opacity: 0; transform: translateY(40%); } }
 @keyframes vs-slam { from { opacity: 0; scale: 4; } 70% { opacity: 1; scale: 0.92; } }
 @keyframes vs-out { to { opacity: 0; scale: 2.4; } }
