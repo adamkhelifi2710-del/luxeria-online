@@ -167,7 +167,9 @@
     if (!open) return;
     var lay = layout(), W = lay.clientWidth, H = lay.clientHeight, o = lay.getBoundingClientRect();
     var mid = el("show-mid").getBoundingClientRect(), k = o.width / W || 1;
-    var foot = (el("decks-ok").getBoundingClientRect().top - o.top) / k, top = (mid.top - o.top) / k, wide = mid.width / k;
+    /* téléphone : le héros se pose sur les visages, et ses bras écartés peuvent sortir du cadre */
+    var phone = !!window.LuxDevice && LuxDevice.phone;
+    var foot = (el(phone ? "show-strip" : "decks-ok").getBoundingClientRect().top - o.top) / k, top = (mid.top - o.top) / k, wide = mid.width / k * (phone ? 1.45 : 1);
     var at = ((mid.left + mid.width / 2 - o.left) / k) / W, pod = H - foot + H * 0.035;
     lay.style.setProperty("--pod", pod + "px");
     lay.style.setProperty("--hs", Math.max(0.1, Math.min((H - pod - top) / 730, wide / 900)) + "px");

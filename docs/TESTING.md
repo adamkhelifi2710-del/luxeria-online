@@ -204,3 +204,16 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - Changer d'onglet pendant la plongée, puis revenir : aucun nuage ne reste, le champion de l'accueil est à sa place.
 - Navigateur sans accélération graphique : la photo du terrain remplace la 3D, sans déformation ; la fiche éclaire les bonnes cases et toucher une case l'explique.
 - « Mes créations » ouvre la galerie (créer, modifier, importer, exporter).
+
+## Téléphone
+
+Vérifier sur un vrai téléphone, debout puis couché, et avec l'émulation tactile du navigateur (390×664, 320×568, 750×342) :
+
+- L'interface téléphone apparaît seule, sans option. Une petite fenêtre sur ordinateur, un ordinateur tactile et une tablette gardent l'interface d'ordinateur ; « version pour ordinateur » dans le navigateur aussi. Un téléphone pliant change d'interface en s'ouvrant.
+- Tourner le téléphone sur chaque écran, partie en cours comprise : rien ne se perd, rien ne dépasse, aucune page ne glisse sur le côté.
+- Accueil, Terrains et analyse, Champions (fiche et deck), Réglages, profil et statistiques, en ligne (accueil et salon), Mes créations et éditeur, Histoire : tout s'atteint au pouce, chaque page a son retour.
+- Partie : choisir un champion par sa vignette ou en le touchant, même collé à un autre ; toucher une case verte, une cible ; appui long pour voir trajet et dégâts sans jouer ; glisser, pincer, puis revenir par le bouton caméra ; annuler ; finir le tour ; faire entrer un remplaçant ; ☰ → Partie, Journal, Aide.
+- Aucune case de déplacement ou d'attaque n'est cachée par l'interface, à deux comme à quatre équipes.
+- Placement en ligne : les vignettes montrent sa propre équipe, même quand l'adversaire pose en même temps.
+- Les six leçons se jouent entièrement au doigt. Mode gaucher : actions à gauche une fois couché.
+- Encoche, barre d'accueil et clavier virtuel ne couvrent aucun bouton.

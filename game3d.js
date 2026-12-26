@@ -567,7 +567,10 @@
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     /* autre écran ou autre orientation : on recadre le plateau */
-    if (framed && Math.abs(before - camera.aspect) > 0.02) rig.frameBoard(teamTheta(pov()) + (rig.tac.topView ? lean() : 0), rig.tac.topView);
+    if (framed && Math.abs(before - camera.aspect) > 0.02) {
+      rig.frameBoard(rig.tac.topView ? topTheta() : teamTheta(pov()), rig.tac.topView);
+      lastZone = ""; frameZone();          // téléphone tourné : de nouveau près du champion choisi
+    }
   }
 
   function visible() { var tab = el(SECTION_ID); return mounted && !!tab && tab.classList.contains("active") && !isOnHome(); }
@@ -924,6 +927,13 @@
      où le plateau tient alors dans la largeur. */
   function lean() { return camera.aspect < 1 ? 0 : 0.72; }
 
+  /* Vue de dessus : ses cases en bas. Téléphone couché, un plateau plus long que large se
+     couche aussi, ses cases à gauche : elles restent assez grandes pour le doigt. */
+  function topTheta() {
+    var a = teamTheta(pov()) + lean(), along = Math.abs(Math.sin(a)) > 0.7 ? cur.cols > cur.rows : cur.rows > cur.cols;
+    return a + (window.LuxDevice && LuxDevice.phone && camera.aspect > 1 && along ? Math.PI / 2 : 0);
+  }
+
   function heightOf(m) { return m.actor ? m.actor.def.height + 0.1 : m.charId && loadedModels[m.charId] ? 1.5 : m.g.userData.height || 0.95; }
 
   /* Hauteur des yeux : celle de la tête au repos, propre à chaque morphologie. */
@@ -955,7 +965,10 @@
   /* Passe d'une vue à l'autre. Sans champion choisi, prend le premier de l'équipe. */
   function setView(v) {
     if (!mounted) return false;
-    if (v === "top") { rig.setMode("tactical"); rig.frameBoard(teamTheta(pov()) + lean(), !(rig.tac.topView)); }
+    if (v === "top") {
+      var over = rig.tac.topView; rig.setMode("tactical");
+      rig.frameBoard(over && window.LuxDevice && LuxDevice.phone ? teamTheta(pov()) : topTheta(), !over);
+    }
     else if (v === "recenter" || v === "tactical" && rig.mode === "tactical") { rig.setMode("tactical"); rig.frameBoard(teamTheta(pov()), false); }
     else if (v === "tactical") rig.setMode(v);
     else {
@@ -974,7 +987,7 @@
     var P = pov(), placing = state.phase === "placement", turn = lastPov !== P, phase = lastPhase !== state.phase;
     if (!framed || phase || placing && turn) {
       if (placing && rig.mode !== "tactical") rig.setMode("tactical");
-      rig.frameBoard(placing && !lanMode ? teamTheta(P) + lean() : teamTheta(P) + (placing || editMode ? lean() : 0), placing || editMode);
+      rig.frameBoard(placing || editMode ? topTheta() : teamTheta(P), placing || editMode);
       if (!framed) rig.snap();
       framed = true;
     } else if (turn && opts.assist && !rig.tac.topView) {
@@ -983,6 +996,17 @@
       if (Math.abs(d) > 1.2) T.thetaT += Math.atan2(Math.sin(to - teamTheta(lastPov)), Math.cos(to - teamTheta(lastPov))) || d;
     }
     lastPov = P; lastPhase = state.phase;
+  }
+
+  /* Téléphone : la caméra se rapproche des cases du champion choisi. */
+  var lastZone = "";
+  function frameZone(turn) {
+    if (!window.LuxDevice || !LuxDevice.phone || !opts.assist || state.phase !== "playing") return;
+    if (turn) rig.tac.own = false;
+    var z = play.area(), s = z ? [z.x0, z.x1, z.z0, z.z1].join() : "";
+    if (z === undefined || s === lastZone && !turn) return;
+    lastZone = s;
+    rig.frameZone(z);
   }
 
   function sync(force) {
@@ -1000,8 +1024,10 @@
     syncObjectives();
     var sel = selectedTokenId && tokenById(selectedTokenId);
     if (local(sel)) setFollow(sel.id);
+    var before = lastPov;
     frameView();
     play.refresh(force);
+    frameZone(before !== lastPov);
     if (window.LuxHud) LuxHud.refresh();
   }
 

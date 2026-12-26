@@ -121,6 +121,20 @@
       return focus !== "move" && !!attackTarget(selected(), x, y);
     }
 
+    /* Zone qui sert maintenant : le champion choisi et les cases que son action peut
+       viser, 7 × 7 au moins. null : tout le plateau ; undefined : ne rien changer. */
+    function area() {
+      var sel = selected(), s = g.size(), x0, x1, y0, y1;
+      if (busy) return undefined;
+      if (!sel || !mine() || state.phase !== "playing" || state.winner || editMode || pendingSpawn) return null;
+      [at(sel)].concat(zones ? zones.zone.concat(zones.target, zones.ally, zones.place) : moves().concat(strikes())).forEach(function (c, i) {
+        x0 = i ? Math.min(x0, c[0]) : c[0]; x1 = i ? Math.max(x1, c[0]) : c[0]; y0 = i ? Math.min(y0, c[1]) : c[1]; y1 = i ? Math.max(y1, c[1]) : c[1];
+      });
+      function wide(a, b, n) { var m = Math.max(0, 7 - (b - a + 1)), lo = Math.max(0, Math.min(n - Math.min(n, b - a + 1 + m), a - Math.floor(m / 2))); return [lo, Math.min(n - 1, Math.max(b, lo + b - a + m))]; }
+      var X = wide(x0, x1, s.cols), Y = wide(y0, y1, s.rows), A = g.cellPos(X[0], Y[0]), B = g.cellPos(X[1], Y[1]);
+      return { x0: A.x - 0.7, x1: B.x + 0.7, z0: A.z - 0.7, z1: B.z + 0.7 };
+    }
+
     /* ---------- cases colorées ---------- */
 
     function signature() {
@@ -209,8 +223,20 @@
 
     var ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), a0 = new THREE.Vector3(), a1 = new THREE.Vector3(), hitP = new THREE.Vector3(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.12);
 
-    function pick(cx, cy) {
-      var r = g.canvas.getBoundingClientRect(), s = g.size(), h = null, body = null, best = Infinity;
+    /* champions que traverse le rayon en cours : q, écart à leur axe ; d, distance à l'œil */
+    function bodies(rad) {
+      var out = [];
+      Object.keys(g.tokens).forEach(function (id) {
+        var m = g.tokens[id], t = tokenById(id), q; if (m.dying || !t || t.dead || !m.g.visible) return;
+        a0.set(m.g.position.x, 0.2, m.g.position.z); a1.set(m.g.position.x, g.heightOf(m) - 0.1, m.g.position.z);
+        q = ray.ray.distanceSqToSegment(a0, a1, hitP);
+        if (q <= rad * rad) out.push({ id: id, x: t.x, y: t.y, q: Math.sqrt(q), d: hitP.distanceTo(g.camera.position) });
+      });
+      return out;
+    }
+
+    function pick(cx, cy, finger) {
+      var r = g.canvas.getBoundingClientRect(), s = g.size(), h = null, body = null;
       if (!r.width || !r.height) return null;
       ndc.set(((cx - r.left) / r.width) * 2 - 1, 1 - ((cy - r.top) / r.height) * 2); ray.setFromCamera(ndc, g.camera);
       if (ray.ray.intersectPlane(ground, hitP)) {
@@ -222,19 +248,32 @@
       }
       if (editMode || g.rig.tac.topView && g.rig.mode === "tactical") return h;
       /* viser le corps d'un champion choisit sa case, sans gêner les cases utiles */
-      var near = g.rig.mode !== "tactical", rad = near ? 0.36 : 0.27;
-      Object.keys(g.tokens).forEach(function (id) {
-        var m = g.tokens[id], t = tokenById(id); if (m.dying || !t || t.dead || !m.g.visible) return;
-        a0.set(m.g.position.x, 0.2, m.g.position.z); a1.set(m.g.position.x, g.heightOf(m) - 0.1, m.g.position.z);
-        if (ray.ray.distanceSqToSegment(a0, a1, hitP) > rad * rad) return;
-        var d = hitP.distanceTo(g.camera.position); if (d < best) { best = d; body = { x: t.x, y: t.y }; }
-      });
+      var near = g.rig.mode !== "tactical", rad = near ? 0.36 : finger ? 0.33 : 0.27;
+      bodies(rad).forEach(function (b) { if (!body || b.d < body.d) body = b; });
       if (!body) return h;
       if (near || !h) return body;
       /* leçon : le champion demandé passe avant la case verte cachée derrière lui */
       if (tutorial && window.LuxTuto && LuxTuto.wants(body.x, body.y)) return body;
       if (tutorial && window.LuxTuto && LuxTuto.wantsCell(h.x, h.y)) return h;
       return actionable(h.x, h.y) || tokenOn(h.x, h.y) ? h : body;
+    }
+
+    /* Un doigt ne survole pas avant d'agir. Posé en plein sur un champion, il veut ce
+       champion, et non la case qu'il cache ; à côté d'une case utile, il voulait cette case.
+       Moins d'une demi-case, pour ne jamais agir à la place d'une case neutre. */
+    function touchPick(cx, cy) {
+      var h = pick(cx, cy, true), good = !!h && actionable(h.x, h.y), i, a, n, b;
+      if (editMode || h && tutorial && window.LuxTuto && (LuxTuto.wants(h.x, h.y) || LuxTuto.wantsCell(h.x, h.y))) return h;
+      if (g.rig.mode === "tactical" && !g.rig.tac.topView) {
+        b = bodies(0.33).filter(function (k) { return k.id !== selectedTokenId; }).sort(function (k, l) { return Math.max(0.12, k.q) - Math.max(0.12, l.q) || k.d - l.d; })[0];
+        if (b && (b.q < 0.2 || !good) && (actionable(b.x, b.y) || !pendingAbility && !canPlaceSpawn() && state.phase !== "placement")) return b;
+      }
+      if (h && (good || tokenOn(h.x, h.y))) return h;
+      for (i = 0; i < 8; i++) {
+        a = i * Math.PI / 4; n = pick(cx + 9 * Math.cos(a), cy + 9 * Math.sin(a), true);
+        if (n && actionable(n.x, n.y)) return n;
+      }
+      return h;
     }
 
     /* ---------- clics ---------- */
@@ -289,7 +328,7 @@
     /* ---------- souris, doigts, clavier ---------- */
 
     function bind() {
-      var dom = g.canvas, pts = {}, drag = null;
+      var dom = g.canvas, pts = {}, drag = null, hold = 0;
       function ids() { return Object.keys(pts); }
       dom.addEventListener("contextmenu", function (e) { e.preventDefault(); });
       dom.addEventListener("pointerdown", function (e) {
@@ -297,6 +336,13 @@
         pts[e.pointerId] = { x: e.clientX, y: e.clientY };
         try { dom.setPointerCapture(e.pointerId); } catch (err) { /* pointeur déjà relâché */ }
         drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: ids().length > 1, pan: e.button === 1 || e.button === 2 || e.shiftKey, t: performance.now() };
+        /* appui long : trajet, dégâts et effet des cases se lisent sous le doigt, sans agir */
+        clearTimeout(hold);
+        if (e.pointerType === "touch" && !drag.moved && !editMode) hold = setTimeout(function () {
+          if (!drag || drag.moved || ids().length !== 1) return;
+          drag.look = true; setHover(touchPick(drag.x, drag.y));
+          if (navigator.vibrate) navigator.vibrate(12);
+        }, 340);
       });
       dom.addEventListener("pointermove", function (e) {
         if (pts[e.pointerId]) { pts[e.pointerId].x = e.clientX; pts[e.pointerId].y = e.clientY; }
@@ -309,6 +355,7 @@
           return;
         }
         if (!drag) { if (e.pointerType !== "touch") setHover(pick(e.clientX, e.clientY)); return; }
+        if (drag.look) { setHover(touchPick(e.clientX, e.clientY)); return; }
         if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > (e.pointerType === "touch" ? 10 : 6)) drag.moved = true;
         if (!drag.moved) return;
         var dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
@@ -318,8 +365,10 @@
       function end(e) {
         if (!pts[e.pointerId]) return;
         delete pts[e.pointerId];
-        if (e.type === "pointerup" && drag && !drag.moved && e.button === 0 && performance.now() - drag.t < 800) {
-          var h = pick(e.clientX, e.clientY);
+        clearTimeout(hold);
+        if (drag && drag.look) setHover(null);
+        else if (e.type === "pointerup" && drag && !drag.moved && e.button === 0 && performance.now() - drag.t < 800) {
+          var h = e.pointerType === "touch" ? touchPick(e.clientX, e.clientY) : pick(e.clientX, e.clientY);
           setHover(e.pointerType === "touch" ? null : h);
           if (h) { try { click(h); } catch (err) { console.error(err); } g.sync(true); }
         }
@@ -376,7 +425,7 @@
 
     bind();
     return {
-      refresh: refresh, tick: tick, click: click, pick: pick, setFocus: setFocus, inspect: inspect, actionable: actionable, moves: moves, strikes: strikes,
+      refresh: refresh, area: area, tick: tick, click: click, pick: pick, setFocus: setFocus, inspect: inspect, actionable: actionable, moves: moves, strikes: strikes,
       get focus() { return focus; }, get inspected() { return inspected; }, get zones() { return zones; }, get targets() { return targets; },
       get brush() { return brush; }, set brush(b) { brush = b; dirtyHover = true; }
     };

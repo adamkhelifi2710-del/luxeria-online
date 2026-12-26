@@ -20,7 +20,7 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 const file = (name) => path.join(ROOT, name);
 
 test("les sources JavaScript principales sont syntaxiquement valides", () => {
-  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "story.js", "server.js"].forEach((source) => {
+  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "story.js", "phone.js", "device.js", "server.js"].forEach((source) => {
     const result = spawnSync(process.execPath, ["--check", file(source)], { encoding: "utf8" });
     assert.equal(result.status, 0, `${source} ne passe pas node --check:\n${result.stderr}`);
   });
@@ -51,7 +51,7 @@ test("le catalogue et les cartes officielles conservent leurs contrats", () => {
 test("le point d'entrée conserve l'ordre de chargement et les interfaces critiques", () => {
   const html = read("index.html");
   const position = (needle) => html.indexOf(needle);
-  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "story.js"];
+  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "story.js", "phone.js"];
   scripts.forEach((script) => assert.ok(position(script) >= 0, `Script manquant : ${script}`));
   for (let index = 1; index < scripts.length; index += 1) {
     assert.ok(position(scripts[index - 1]) < position(scripts[index]), "Ordre des scripts modifié : la logique dépend de cet ordre.");
@@ -750,4 +750,88 @@ test("Histoire : rien ne reste après elle, et les mods respectent la case de KO
     setActiveMap("map1"); state = defaultState(); state.mode = "rampage"; state.phase = "playing"; state.turnCount = 3; state.story = { mods: true };
     state.specialCells = [{ x: 5, y: 5, type: "fire", ownerId: null, until: 5 }];
     leaveKogaTile(5, 5, "block"); return [state.specialCells.length, specialCellAt(5, 5).type, movedWalls().length === GAME.map.edgesWalls.length];`), [1, "block", true]);
+});
+
+/* Joue device.js dans un faux navigateur : e = { ua, w, h, coarse, fine, points, mobile, view }. */
+function deviceOf(e) {
+  const root = { attrs: {}, classes: new Set() }, asks = {};
+  root.setAttribute = (k, v) => { root.attrs[k] = v; };
+  root.classList = { toggle: (k, on) => (on ? root.classes.add(k) : root.classes.delete(k)) };
+  const listen = (k, f) => { (asks[k] = asks[k] || []).push(f); };
+  const window = {
+    innerWidth: e.view || e.w, innerHeight: e.h, addEventListener: listen,
+    matchMedia: (q) => ({ matches: q === "(pointer: coarse)" ? !!e.coarse : q === "(any-pointer: fine)" ? !!e.fine : false })
+  };
+  const document = { documentElement: root, readyState: "loading", addEventListener: listen, dispatchEvent() {} };
+  const context = vm.createContext({
+    window, document, screen: { width: e.w, height: e.h }, matchMedia: window.matchMedia, CustomEvent: function () {},
+    navigator: { userAgent: e.ua, maxTouchPoints: e.points || 0, userAgentData: e.mobile === undefined ? undefined : { mobile: e.mobile } }
+  });
+  vm.runInContext(read("device.js"), context, { filename: "device.js" });
+  document.readyState = "complete";
+  asks.DOMContentLoaded.forEach((f) => f());
+  assert.equal(root.attrs["data-device"], window.LuxDevice.kind);
+  assert.equal(root.classes.has("phone"), window.LuxDevice.kind === "phone", "La classe « phone » suit l'appareil reconnu.");
+  return { kind: window.LuxDevice.kind, resize(w, h, view) { context.screen.width = w; context.screen.height = h; window.innerWidth = view || w; window.innerHeight = h; asks.resize.forEach((f) => f()); return window.LuxDevice.kind; } };
+}
+
+test("l'appareil est reconnu tout seul, et seul le téléphone change d'interface", () => {
+  const iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 Version/17.5 Mobile/15E148 Safari/604.1";
+  const android = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36";
+  const pixelTablet = "Mozilla/5.0 (Linux; Android 14; Pixel Tablet) AppleWebKit/537.36 Chrome/126.0 Safari/537.36";
+  const mac = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/17.5 Safari/605.1.15";
+  const windows = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0 Safari/537.36";
+  [
+    ["iPhone debout", "phone", { ua: iphone, w: 390, h: 844, coarse: true, points: 5 }],
+    ["iPhone couché", "phone", { ua: iphone, w: 844, h: 390, coarse: true, points: 5 }],
+    ["petit Android", "phone", { ua: android, w: 360, h: 640, coarse: true, points: 5, mobile: true }],
+    ["téléphone relié à une souris", "phone", { ua: android, w: 412, h: 915, fine: true, points: 5, mobile: true }],
+    ["iPad, qui se présente comme un Mac", "tablet", { ua: mac, w: 820, h: 1180, coarse: true, points: 5 }],
+    ["tablette Android", "tablet", { ua: pixelTablet, w: 800, h: 1280, coarse: true, points: 5, mobile: false }],
+    ["ordinateur", "pc", { ua: windows, w: 1920, h: 1080, fine: true, mobile: false }],
+    ["ordinateur, petite fenêtre", "pc", { ua: windows, w: 1920, h: 1080, fine: true, view: 420, mobile: false }],
+    ["ordinateur à écran tactile", "pc", { ua: windows, w: 1536, h: 864, fine: true, points: 10, mobile: false }],
+    ["Mac", "pc", { ua: mac, w: 1440, h: 900, fine: true }],
+    ["téléphone, version pour ordinateur demandée", "pc", { ua: windows, w: 412, h: 915, coarse: true, points: 5, view: 1080 }]
+  ].forEach(([name, kind, e]) => assert.equal(deviceOf(e).kind, kind, name));
+
+  /* un téléphone pliant : fermé puis ouvert, sans recharger la page */
+  const fold = deviceOf({ ua: android, w: 373, h: 841, coarse: true, points: 5, mobile: true });
+  assert.equal(fold.kind, "phone");
+  assert.equal(fold.resize(673, 841), "tablet");
+  assert.equal(fold.resize(373, 841), "phone");
+
+  /* aucun réglage : rien n'est enregistré, rien n'est demandé */
+  assert.ok(!/localStorage|sessionStorage|confirm\(|prompt\(/.test(read("device.js")), "La détection ne se règle pas.");
+});
+
+test("l'interface téléphone ne touche jamais celle de l'ordinateur", () => {
+  const html = read("index.html"), css = read("phone.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  /* décidé avant tout affichage, appliqué en dernier */
+  assert.ok(html.indexOf("device.js") > 0 && html.indexOf("device.js") < html.indexOf("</head>"), "device.js se charge dans <head>.");
+  assert.ok(html.indexOf("device.js") < html.search(/<link[^>]+stylesheet/), "device.js passe avant les feuilles de style.");
+  assert.ok(!/<script[^>]*(defer|async)[^>]*device\.js/.test(html), "device.js bloque l'affichage le temps de décider.");
+  assert.match([...html.matchAll(/<link[^>]+stylesheet[^>]+>/g)].pop()[0], /phone\.css/, "phone.css est la dernière feuille de style.");
+
+  /* chaque règle de phone.css commence par .phone */
+  const free = [/^html:not\(\.phone\) \.p-only$/, /^html\[data-device="pc"\] \.t-only$/, /^html:not\(\[data-device="pc"\]\) \.m-only$/, /^\.p-ic(\.full)?$/];
+  const split = (list) => { const out = [""]; let deep = 0; for (const c of list) { if (c === "(") deep += 1; if (c === ")") deep -= 1; if (c === "," && !deep) out.push(""); else out[out.length - 1] += c; } return out.map((k) => k.trim().replace(/\s+/g, " ")); };
+  let rules = 0;
+  (function walk(text) {
+    for (let i = 0; i < text.length;) {
+      const open = text.indexOf("{", i);
+      if (open < 0) { assert.equal(text.slice(i).trim(), "", "Texte perdu dans phone.css."); return; }
+      let end = open + 1;
+      for (let deep = 1; deep; end += 1) { assert.ok(end < text.length, "Accolade manquante dans phone.css."); if (text[end] === "{") deep += 1; else if (text[end] === "}") deep -= 1; }
+      const head = text.slice(i, open).trim(), body = text.slice(open + 1, end - 1);
+      i = end;
+      if (/^@keyframes p-/.test(head)) continue;
+      if (/^@(media|supports)/.test(head)) { walk(body); continue; }
+      split(head).forEach((selector) => { rules += 1; assert.ok(/^\.phone(?![\w-])/.test(selector) || free.some((k) => k.test(selector)), `Règle visible hors du téléphone : ${selector}`); });
+    }
+  })(css);
+  assert.ok(rules > 300);
+
+  /* ce qui n'existe que sur téléphone est marqué dans la page */
+  ["hud-shade", "hud-tabs", "hud-call", "hud-say", "hud-squad", "hud-round"].forEach((id) => assert.match(html, new RegExp(`id="${id}"[^>]*class="[^"]*p-only`), `#${id} doit rester propre au téléphone.`));
 });

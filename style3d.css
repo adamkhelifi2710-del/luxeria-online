@@ -17,7 +17,7 @@
 }
 #board3d.cine #hud { opacity: 0; }
 #board3d.cine #hud * { pointer-events: none !important; }
-#hud header { background: none; border: 0; box-shadow: none; padding: 0; position: static; backdrop-filter: none; }
+#hud header { background: none; border: 0; box-shadow: none; padding: 0; position: static; z-index: auto; backdrop-filter: none; }
 #hud button { font: inherit; color: inherit; cursor: pointer; pointer-events: auto; background: rgba(16, 52, 82, .9); border: 1px solid var(--edge); border-radius: 7px; transition: background .12s, border-color .12s, transform .08s, filter .12s; }
 #hud button:hover { background: rgba(28, 78, 116, .95); border-color: var(--line); }
 #hud button:active { transform: translateY(1px); }

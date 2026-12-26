@@ -35,11 +35,12 @@
 
     /* ---------- cadrage du plateau ---------- */
 
-    /* Plus petite distance qui montre tout le plateau hors de l'interface. */
-    function fit(theta, phi) {
+    /* Plus petite distance qui montre tout le plateau (ou la zone Z) hors de l'interface. */
+    function fit(theta, phi, Z) {
       var s = env.size(), m = env.safe(), hx = s.cols / 2 + 0.3, hz = s.rows / 2 + 0.3;
-      var t = Math.tan(45 * PI / 360), f = new V(), right = new V(), up = new V(), T = new V(0, 0.4, 0), P = [], r = 20;
-      [-1, 1].forEach(function (a) { [-1, 1].forEach(function (b) { P.push(new V(a * hx, 0, b * hz), new V(a * hx, 1.3, b * hz)); }); });
+      if (!Z) Z = { x0: -hx, x1: hx, z0: -hz, z1: hz };
+      var t = Math.tan(45 * PI / 360), f = new V(), right = new V(), up = new V(), T = new V((Z.x0 + Z.x1) / 2, 0.4, (Z.z0 + Z.z1) / 2), P = [], r = 20;
+      [Z.x0, Z.x1].forEach(function (a) { [Z.z0, Z.z1].forEach(function (b) { P.push(new V(a, 0, b), new V(a, 1.3, b)); }); });
       f.set(-Math.sin(phi) * Math.sin(theta), -Math.cos(phi), -Math.sin(phi) * Math.cos(theta));
       right.crossVectors(f, new V(0, 1, 0)).normalize(); up.crossVectors(right, f);
       for (var i = 0; i < 24; i++) {
@@ -54,7 +55,7 @@
         var k = Math.max((x1 - x0) / (2 * (1 - m.left - m.right)), (y1 - y0) / (2 * (1 - m.top - m.bottom)));
         r *= 1 + (k - 1) * 0.8;
       }
-      return { r: r, target: T };
+      return { r: r, target: T, tall: (y1 - y0) / (1 - m.top - m.bottom) >= (x1 - x0) / (1 - m.left - m.right) };
     }
 
     function frameBoard(theta, top) {
@@ -62,8 +63,20 @@
       tac.phiT = top ? 0.02 : 0.98;
       if (theta !== undefined) tac.thetaT = tac.theta + angle(theta - tac.theta);
       var F = fit(tac.thetaT, tac.phiT);
+      /* téléphone debout : la largeur limite le plateau ; on se penche sur lui pour que ses
+         cases occupent aussi la hauteur, plus faciles à toucher */
+      if (window.LuxDevice && LuxDevice.phone) while (!top && !F.tall && tac.phiT > 0.68) F = fit(tac.thetaT, tac.phiT -= 0.03);
       tac.rT = tac.fitted = F.r; tac.targetT.copy(F.target);
-      shot = null;
+      shot = null; tac.own = false;
+    }
+
+    /* Téléphone : la vue se resserre sur les cases utiles du champion choisi, plus faciles
+       à toucher, puis revient au plateau entier (null). Rien si le joueur a pris la main. */
+    function frameZone(Z) {
+      if (mode !== "tactical" || tac.topView || tac.own) return;
+      var F = fit(tac.thetaT, tac.phiT, Z);
+      if (Z && F.r > tac.fitted * 0.95) F = fit(tac.thetaT, tac.phiT);
+      tac.rT = F.r; tac.targetT.copy(F.target);
     }
 
     function snap() {
@@ -108,7 +121,7 @@
 
     /* ---------- commandes du joueur ---------- */
 
-    function mark() { touched = clock; shot = null; }
+    function mark() { touched = clock; shot = null; tac.own = true; }
 
     function rotate(dx, dy) {
       mark();
@@ -240,7 +253,7 @@
       get mode() { return mode; },
       get blending() { return !!blend; },
       get shot() { return shot; },
-      setMode: setMode, subjectChanged: subjectChanged, frameBoard: frameBoard, snap: snap, action: action,
+      setMode: setMode, subjectChanged: subjectChanged, frameBoard: frameBoard, frameZone: frameZone, snap: snap, action: action,
       rotate: rotate, pan: pan, zoom: zoom, update: update
     };
   }

@@ -2,8 +2,11 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0c2740">
   <title>Luxeria</title>
+  <!-- Téléphone, tablette ou ordinateur : décidé avant le premier affichage -->
+  <script src="device.js?v=1"></script>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&display=swap" media="print" onload="this.media='all'">
   <link rel="preload" as="image" href="loading-runner.png">
   <link rel="stylesheet" href="style.css?v=20261225b">
@@ -17,6 +20,8 @@
   <link rel="stylesheet" href="victory.css?v=1">
   <link rel="stylesheet" href="tuto.css?v=1">
   <link rel="stylesheet" href="story.css?v=1">
+  <!-- Interface téléphone : n'agit que sous html.phone, toujours en dernier -->
+  <link rel="stylesheet" href="phone.css?v=1">
   <!-- Chargeur de modèles demandé tout de suite : le champion de l'accueil en dépend -->
   <link rel="modulepreload" href="vendor/three.js">
   <link rel="modulepreload" href="vendor/BufferGeometryUtils.js">
@@ -101,7 +106,7 @@
           <span class="home-profile-title" id="home-profile-title"></span>
           <span class="home-profile-line" aria-hidden="true"></span>
         </button>
-        <button type="button" id="home-learn" class="home-learn"><svg viewBox="0 0 120 155" aria-hidden="true"><use href="#guide-bottle"/></svg><span>Apprendre à jouer</span></button>
+        <button type="button" id="home-learn" class="home-learn"><svg viewBox="0 0 120 155" aria-hidden="true"><use href="#guide-bottle"/></svg><span>Apprendre à&nbsp;jouer</span></button>
         <div id="home-mode-select" class="home-mode-select" role="radiogroup" aria-label="Mode de jeu">
           <button type="button" role="radio" data-game-mode="local">
             <svg viewBox="18 10 70 78" aria-hidden="true">
@@ -341,6 +346,7 @@
 
           <div id="hud-banner">
             <div id="hud-turn" role="status" aria-live="polite"></div>
+            <div id="hud-round" class="p-only"></div>
             <div id="turn-timer" class="hud-timer" aria-label="Temps restant"></div>
             <span id="hud-net" hidden></span>
             <div id="hud-alerts"></div>
@@ -362,10 +368,27 @@
             <button data-act="drawer" data-n="tools" data-icon="tools" title="Partie et réglages" aria-label="Partie et réglages"></button>
           </div>
 
+          <!-- Téléphone : un seul menu, ses trois pages montent du bas -->
+          <div id="hud-shade" class="p-only" data-act="close"></div>
+          <div id="hud-tabs" class="p-only" role="group" aria-label="Menu de la partie">
+            <button data-act="tab" data-n="tools">Partie</button>
+            <button data-act="tab" data-n="log">Journal</button>
+            <button data-act="tab" data-n="help">Aide</button>
+            <button data-act="close" class="p-close" aria-label="Fermer">×</button>
+          </div>
+          <div id="hud-call" class="p-only" aria-hidden="true"></div>
+
           <div id="hud-log" class="panel drawer"><h3>Journal</h3><ol id="hud-loglist"></ol></div>
           <div id="hud-help" class="panel drawer">
             <h3>Commandes</h3>
-            <dl>
+            <dl class="t-only">
+              <dt>Toucher</dt><dd>choisir un champion, se déplacer, attaquer</dd>
+              <dt>Appui long</dt><dd>voir avant d'agir : trajet, dégâts, effet d'une case</dd>
+              <dt>Glisser</dt><dd>tourner la caméra ou le regard</dd>
+              <dt>Pincer</dt><dd>zoomer</dd>
+              <dt>Deux doigts</dt><dd>déplacer la vue</dd>
+            </dl>
+            <dl class="m-only">
               <dt>Clic</dt><dd>choisir, se déplacer, attaquer</dd>
               <dt>Glisser</dt><dd>tourner la caméra ou le regard</dd>
               <dt>Clic droit</dt><dd>déplacer la vue (deux doigts sur écran tactile)</dd>
@@ -384,6 +407,7 @@
           </div>
           <div id="hud-tools" class="panel drawer">
             <h3>Partie et réglages</h3>
+            <button class="p-only" data-act="home">Retour à l'accueil</button>
             <label class="opt"><input type="checkbox" id="opt-assist"> Caméra assistée</label>
             <label class="opt"><input type="checkbox" id="opt-cine"> Cinématiques des capacités</label>
             <label class="opt" title="Adapte la finesse de l'image à votre appareil pour rester fluide"><input type="checkbox" id="opt-quality"> Fluidité automatique</label>
@@ -413,8 +437,14 @@
           </div>
 
           <div id="hud-foot">
+            <!-- Téléphone : à qui de jouer et quoi faire, puis caméra et menu -->
+            <div id="hud-say" class="p-only">
+              <button data-act="views" id="hud-eye" data-icon="tactical" aria-label="Changer de vue" aria-expanded="false"></button>
+              <button data-act="tab" data-n="tools" id="hud-more" data-icon="menu" aria-label="Menu de la partie"></button>
+            </div>
             <div id="hud-hint" class="hud-hint" role="status"></div>
             <div id="hud-bar">
+              <div id="hud-squad" class="p-only" role="group" aria-label="Vos champions"></div>
               <div id="hud-card"></div>
               <div id="hud-slots" role="group" aria-label="Actions du champion"></div>
               <div id="hud-turnbtns">
@@ -681,6 +711,7 @@
   <script src="victory.js?v=1"></script>
   <script src="tuto.js?v=1"></script>
   <script src="story.js?v=1"></script>
+  <script src="phone.js?v=1"></script>
   <!-- Moteur 3D et chargeur de modèles, servis avec le jeu : un seul exemplaire, aucun site tiers. -->
   <script src="three.min.js?v=1" defer></script>
   <script type="module" src="vendor/boot.js?v=1"></script>
