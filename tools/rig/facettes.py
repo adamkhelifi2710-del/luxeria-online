@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np, manifold3d as m3, xatlas
 from PIL import Image
 from numba import njit, prange
+from scipy.ndimage import convolve1d
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import Delaunay, cKDTree
@@ -190,6 +191,10 @@ class Atelier:
             q = s.mats[nm]; j = m == i
             if isinstance(q.get('eq'), tuple): tone[j] = np.interp(L[j], (q['base'] - q.get('ecart', 45), q['base'] + q.get('ecart', 45)), q['eq'][1:])
         if 'art' in c: j, V, Q = c['art']; a = V[:, 3:]; rgb[j] = rgb[j] * (1 - a) + V[:, :3]; a = a[:, 0]; part[j] = part[j] * (1 - a) + Q[:, 0]; c['rough'][j] = c['rough'][j] * (1 - a) + .3 * a - .3 * Q[:, 1]; tone[j] = tone[j] * (1 - a) + Q[:, 2]
+        def fondre(a, q):
+            """Bords de facettes sans dents : moyenne avec les texels voisins de la meme piece, la ou q vaut 1."""
+            I = np.zeros((size, size, 4), 'f4'); I[Z, :3] = a; I[Z, 3] = 1; g = np.array([.25, .5, .25]); I = convolve1d(convolve1d(I, g, axis=0, mode='constant'), g, axis=1, mode='constant')[Z]; return np.where(q[:, None], I[:, :3] / np.maximum(I[:, 3:], 1e-4), a)
+        if hasattr(s, 'adouci'): rgb = fondre(rgb, s.adouci(np.array(s.os)[os_], np.array(noms)[m]))
         def save(a, nm, r=None): I = np.zeros((size, size, a.shape[1]), 'f4'); I[Z] = a; im = Image.fromarray((np.clip(spread(I, Z), 0, 1) * 255 + .5).astype('u1')); (im if r is None else im.resize((r, r), Image.BOX)).save(d / f'{s.id}-{nm}.png', compress_level=1)
         TT = np.zeros(Z.shape, 'f4'); TT[Z] = tone; WW = Z.copy(); WW[Z] = part > .05; tone = spread(TT, WW)[Z] if WW.any() else tone; y = .2 + .6 * tone; b_ = (rough - .5) * .36; save(np.c_[y, y - .1942 * b_, y + b_], 'masque', size // 2); save(np.c_[rgb, 1 - part * .5], 'net')
         if hasattr(s, 'adoucit'):      # normales : l'eclairage du jeu suit le volume, plus la facette, sans jamais tourner le dos a sa face (assembler.mjs la retournerait)

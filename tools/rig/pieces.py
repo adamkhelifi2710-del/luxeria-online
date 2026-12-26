@@ -135,76 +135,12 @@ def meches(V, i, force=.0026, fin=.0034, gros=.014):
     v = V.v[i]; L = V.N[2].astype('f4') @ np.float32([.2126, .7152, .0722]); a, b = (cv2.GaussianBlur(L, (0, 0), s * v[3]) for s in (fin, gros)); D = np.clip((a - b) / 9, -1.4, 1.4) * force; return lambda x, y: map_coordinates(D, np.stack([v[2] - y * v[3] - .5, v[1] + x * v[3] - .5]), order=1, mode='nearest')
 
 
-@njit(cache=True)
-def _tampon(Q, F, w, h):
-    I = np.full((h, w), -1, np.int64); Z = np.full((h, w), -1e9)
-    for t in range(len(F)):
-        a, b, c = Q[F[t, 0]], Q[F[t, 1]], Q[F[t, 2]]; d = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
-        if d >= 0: continue
-        for y in range(max(int(min(a[1], b[1], c[1])), 0), min(int(max(a[1], b[1], c[1])) + 2, h)):
-            for x in range(max(int(min(a[0], b[0], c[0])), 0), min(int(max(a[0], b[0], c[0])) + 2, w)):
-                u = ((b[0] - x) * (c[1] - y) - (b[1] - y) * (c[0] - x)) / d; v = ((c[0] - x) * (a[1] - y) - (c[1] - y) * (a[0] - x)) / d; q = 1 - u - v
-                if u >= -1e-9 and v >= -1e-9 and q >= -1e-9:
-                    z = u * a[2] + v * b[2] + q * c[2]
-                    if z > Z[y, x]: Z[y, x] = z; I[y, x] = t
-    return I
-
-
-def rendu(V, i, Q, F):
-    """Triangle vu par chaque point de la planche dans la vue i (-1 : rien)."""
-    v = V.v[i]; x, y = V.pix(v, Q); h, w = V.m0.shape; return _tampon(np.stack([x - .5, y - .5, Q @ V.dir(v) * v[3]], 1), F.astype(np.int64), w, h)
-
-
-def recale(V, i, M, mats, classes, reperes=(), fige=None, ecrans=((22, 26), (14, 20), (9, 15), (6, 12), (4, 10)), tours=12):
-    """Champ (h, w, 2), en points de planche, qui amene la planche sur le modele dans la vue i : les frontieres des matieres (M : matiere vue par le
-    modele, '' ailleurs) attirent celles que la peinture montre, de large en fin, sans jamais tordre le dessin (ecrans : (flou des cartes, flou du
-    champ)). classes : groupes de matieres confondus. reperes : [((x, y) du modele, (x, y) de la planche)] tenus d'abord ; la ou fige vaut 1
-    (le visage), eux seuls commandent."""
-    import cv2; from scipy.interpolate import RBFInterpolator
-    h, w = M.shape; y, x = np.nonzero(M != ''); x0, y0, x1, y1 = max(x.min() - 40, 0), max(y.min() - 40, 0), min(x.max() + 40, w), min(y.max() + 40, h); M = M[y0:y1, x0:x1]; I = V.N[2][y0:y1, x0:x1]; fig = V.m0[y0:y1, x0:x1]; h_, w_ = M.shape
-    E = np.stack([np.min([ecart(I.reshape(-1, 3).astype(float), mats[m]) for m in g], 0) for g in classes], 1); W = np.exp(-(E - E.min(1)[:, None]) / 5.); W = W.reshape(h_, w_, -1) * fig[..., None]; B = np.concatenate([W, 1 - fig[..., None]], 2).astype('f4'); A_ = np.stack([np.isin(M, g) for g in classes] + [M == ''], 2).astype('f4')
-    gx, gy = np.meshgrid(np.arange(w_, dtype='f4'), np.arange(h_, dtype='f4')); D0 = np.zeros((h_, w_, 2), 'f4'); g_ = lambda a, s: cv2.GaussianBlur(a, (0, 0), s)
-    if len(reperes):
-        a = np.array([q[0] for q in reperes], float); b = np.array([q[1] for q in reperes], float) - a; a = a - (x0, y0); k = np.unique(np.round(a), axis=0, return_index=True)[1]; a, b = a[k], b[k]; s = 6; q = np.stack([gx[::s, ::s].ravel(), gy[::s, ::s].ravel()], 1)
-        D0 = RBFInterpolator(a, b, kernel='linear', smoothing=.5, degree=0)(q).reshape(gx[::s, ::s].shape + (2,)).astype('f4'); D0 = np.stack([cv2.remap(D0[..., c], gx / s, gy / s, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE) for c in (0, 1)], 2)
-    li = np.ones((h_, w_, 1), 'f4') if fige is None else 1 - g_(cv2.dilate(fige[y0:y1, x0:x1].astype('f4'), np.ones((9, 9))), 5)[..., None]; D = np.zeros((h_, w_, 2), 'f4')
-    for s, r in ecrans:
-        a, b = g_(A_, s), g_(B, s)
-        for _ in range(tours):
-            q = cv2.remap(b, gx + D0[..., 0] + D[..., 0], gy + D0[..., 1] + D[..., 1], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); e = a - q; dy, dx = np.gradient(q, axis=(0, 1)); xx, yy, xy, ex, ey = (g_(v.sum(2), r * .8) for v in (dx * dx, dy * dy, dx * dy, dx * e, dy * e)); l = 1e-5 + .06 * (xx + yy); xx, yy = xx + l, yy + l; de = xx * yy - xy * xy
-            u = np.stack([(yy * ex - xy * ey) / de, (xx * ey - xy * ex) / de], 2); n = np.linalg.norm(u, axis=2)[..., None]; D = g_(D + u * np.minimum(1, s * .5 / np.maximum(n, 1e-6)), r * .45) * li
-    O = np.zeros((h, w, 2), 'f4'); O[y0:y1, x0:x1] = D0 + D; return O
-
-
-def par_piece(D, Z, M, classes, fige=(), pas=3, large=42., raide=9.):
-    """Le champ de recale, rendu presque rigide dans chaque piece : une piece se deplace, tourne et s'etire d'un bloc, son dessin ne coule pas.
-    Z : numero de la piece vue par chaque pixel (-1 : rien) ; seuls les bords entre deux matieres, ou la planche a parle, comptent. fige : pieces
-    laissees telles quelles. Rend une fonction (x, y, numeros des pieces) -> decalages."""
-    import cv2
-    L = np.full(M.shape, -1)
-    for k, g in enumerate(classes): L[np.isin(M, g)] = k
-    e = np.zeros(L.shape, 'u1'); e[:, 1:] |= L[:, 1:] != L[:, :-1]; e[1:] |= L[1:] != L[:-1]; e = cv2.dilate(e, np.ones((5, 5), 'u1')); O = {}
-    for z in np.unique(Z[Z >= 0]):
-        m = Z == z; y, x = np.nonzero(m)
-        if z in fige or len(y) < 5: continue
-        x0, x1, y0, y1 = max(x.min() - 9, 0), min(x.max() + 10, m.shape[1]), max(y.min() - 9, 0), min(y.max() + 10, m.shape[0]); w = (m[y0:y1, x0:x1] * (.02 + e[y0:y1, x0:x1])).astype('f4'); gx, gy = np.meshgrid((np.arange(x1 - x0) - (x1 - x0) / 2) / large, (np.arange(y1 - y0) - (y1 - y0) / 2) / large); h, l = max((y1 - y0) // pas, 1), max((x1 - x0) // pas, 1); d = D[y0:y1, x0:x1]
-        F = lambda a: cv2.GaussianBlur(cv2.resize((w * a).astype('f4'), (l, h), interpolation=cv2.INTER_AREA).astype('f8'), (0, 0), large / pas, borderType=cv2.BORDER_CONSTANT); s = np.maximum(F(1.), 1e-12); mx, my = F(gx) / s, F(gy) / s; r = (raide / large) ** 2; xx, yy, xy = F(gx * gx) / s - mx * mx + r, F(gy * gy) / s - my * my + r, F(gx * gy) / s - mx * my; de = xx * yy - xy * xy; X, Y = (cv2.resize(q.astype('f4'), (l, h), interpolation=cv2.INTER_AREA) for q in (gx, gy)); R = []
-        for c in (0, 1): t = F(d[..., c]) / s; tx, ty = F(gx * d[..., c]) / s - mx * t, F(gy * d[..., c]) / s - my * t; u, v = (yy * tx - xy * ty) / de, (xx * ty - xy * tx) / de; n = np.hypot(u, v) / large; k = np.minimum(1, .38 / np.maximum(n, 1e-9)); R.append(t + k * (u * (X - mx) + v * (Y - my)))
-        O[int(z)] = (x0, y0, (x1 - x0) / l, (y1 - y0) / h, np.stack(R, 2))
-    def g(x, y, z):
-        a = np.stack([y - .5, x - .5]); o = np.stack([map_coordinates(D[..., c], a, order=1, mode='nearest') for c in (0, 1)], 1)
-        for n in np.unique(z):
-            if int(n) in O: x0, y0, sx, sy, R = O[int(n)]; j = z == n; a = np.stack([(y[j] - y0) / sy - .5, (x[j] - x0) / sx - .5]); o[j] = np.stack([map_coordinates(R[..., c], a, order=1, mode='nearest') for c in (0, 1)], 1)
-        return o
-    return g
-
-
 def projection(V, C, garde, libre=None, sauf=(), force=5., decale={}, priorite={}, filtre=None, champ=None, reflet=None, egalise=None, montre=False):
     """Fonction pour Atelier.projette : chaque texel prend la couleur de la planche dans la vue qui le voit le mieux, si elle y montre
     bien sa matiere ; ailleurs la peinture a facettes reste, ramenee au ton de la planche. garde : une pose, ou une liste (une par vue).
     libre(X, os, mat) : 1, toute couleur admise de face (visage) ; 2, dans toutes les vues (chaussures). sauf : matieres laissees a la taille ;
     decale : {(vue, os): (dx, dy)}, ou une fonction des points ; filtre(vue, X, os, mat) : part (0..1) laissee a cette vue ; force : nettete du choix
-    entre deux vues, un nombre ou une fonction (os, mat) ; champ(i, Q, F, matieres, os des triangles) : fonction (x, y, os, mat) de recalage de la vue i (voir recale et par_piece) ;
+    entre deux vues, un nombre ou une fonction (os, mat) ; champ(i, Q, F, matieres, os des triangles) : fonction (x, y, os, mat) qui rend le decalage a lire dans la vue i (reperes du visage de MOM'S) ;
     egalise(X, G, a, os, mat) : retouche des couleurs lues, avant de les poser ; montre : chaque vue en aplat, pour voir qui peint quoi ;
     reflet(X, os, mat) : part (0..1) ou un point mal vu reprend la peinture de l'autre cote du corps ; matiere pur : part
     de la teinte rendue a sa propre rampe (des cheveux noirs ne gardent aucun reflet de peau)."""
