@@ -2880,16 +2880,18 @@
           uaL: [-74, 28, -80 + 3 * b], faL: [-6, -34, -32], haL: [-58, -8, 18 + 5 * s], uaR: [-8, -53, -43 + b], faR: [-2, -110, 15], haR: [-58, 8, -32], thL: [-14, 0, 4], skL: [18, 0, 0], thR: [4, 0, 5], skR: [4, 0, 0] };
       } },
 
-      /* Transfusion : elle prend sur son propre cœur, trois battements, et le donne à deux mains */
-      special: { dur: 2.7, marks: { gather: 0.30, beat: 0.72, give: 1.16, contact: 1.58 }, keys: [
+      /* Transfusion : les deux mains sur son cœur, yeux clos ; elle le recueille au creux de ses
+         mains, le regarde battre, puis le tend à son allié et garde une main sur la poitrine */
+      special: { dur: 3.6, marks: { gather: 0.30, beat: 0.83, open: 0.96, give: 1.56 }, lids: function (t) { return t < 0.18 ? 0.2 : t < 1.02 ? 1 : t < 1.44 ? 0.42 : t < 2.5 ? 0.04 : t < 3.1 ? 0.6 : 0.1; }, keys: [
         { t: 0, uaL: [-74, 28, -80], faL: [-6, -34, -32], haL: [-58, -8, 18], uaR: [-8, -53, -43], faR: [-2, -110, 15], haR: [-58, 8, -32] },
-        { t: 0.36, ease: "io", hips: [4, 0, 0], spine: [6, 0, 0], chest: [4, 0, 0], neck: [10, 0, 0], head: [16, 0, 4], sh: [0, 0, 4], uaL: [-10, -53, -45], faL: [-3, -101, 14], haL: [-60, 3, -38], uaR: [-6, -53, -42], faR: [-2, -115, 16], haR: [-57, 11, -28], th: [-14, 0, 5], sk: [24, 0, 0] },
-        { t: 0.66, ease: "io", hips: [6, 0, 0], spine: [9, 0, 0], chest: [6, 0, 0], neck: [12, 0, 0], head: [18, 0, 4], sh: [0, 0, 7], uaL: [-12, -54, -43], faL: [-3, -103, 14], haL: [-60, 3, -38], uaR: [-8, -54, -40], faR: [-2, -116, 16], haR: [-57, 11, -28], th: [-20, 0, 5], sk: [34, 0, 0] },
-        { t: 0.94, ease: "io", hips: [2, 0, 0], spine: [-2, 0, 0], chest: [-6, 0, 0], neck: [2, 0, 0], head: [4, 0, 0], sh: [0, 0, 8], uaL: [-24, -46, -50], faL: [-3, -92, 0], haL: [-60, 0, -10], uaR: [-24, -46, -48], faR: [-2, -96, 0], haR: [-60, 0, -10], th: [-12, 0, 5], sk: [20, 0, 0] },
-        { t: 1.18, ease: "out", pos: [0, 0, 0.05], hips: [6, 0, 0], spine: [6, 0, 0], chest: [0, 0, 0], neck: [-6, 0, 0], head: [-6, 0, 0], ua: [-72, 32, -84], fa: [-4, -30, -34], ha: [-60, -10, 14], thL: [-28, 0, 5], skL: [28, 0, 0], thR: [12, 0, 5], skR: [12, 0, 0], ftR: 16 },
-        { t: 1.80, ease: "lin", pos: [0, 0, 0.05], hips: [4, 0, 0], spine: [4, 0, 0], chest: [-3, 0, 0], neck: [-5, 0, 0], head: [-6, 0, 5], ua: [-77, 33, -86], fa: [-4, -38, -35], ha: [-60, -9, 19], thL: [-26, 0, 5], skL: [28, 0, 0], thR: [12, 0, 5], skR: [12, 0, 0], ftR: 14 },
-        { t: 2.20, hips: [6, 0, 2], spine: [8, 0, -2], chest: [4, 0, 0], neck: [8, 0, 0], head: [12, 0, 4], sh: [0, 0, -3], uaL: [3, -8, -66], faL: [4, -24, -2], haL: [-10, 0, 0], uaR: [-6, -53, -42], faR: [-2, -112, 16], haR: [-57, 11, -28], th: [-14, 0, 5], sk: [24, 0, 0] },
-        { t: 2.70 }
+        { t: 0.32, ease: "io", hips: [3, 0, 0], spine: [4, 0, 0], chest: [2, 0, 0], neck: [4, 0, 0], head: [8, 0, 5], sh: [0, 0, 4], uaL: [-10, -53, -45], faL: [-3, -101, 14], haL: [-60, 3, -38], uaR: [-6, -53, -42], faR: [-2, -115, 16], haR: [-57, 11, -28], th: [-10, 0, 5], sk: [17, 0, 0] },
+        { t: 0.72, ease: "io", hips: [2, 0, 0], spine: [1, 0, 0], chest: [-4, 0, 0], neck: [3, 0, 0], head: [6, 0, 4], sh: [0, 0, 8], uaL: [-12, -54, -43], faL: [-3, -103, 14], haL: [-60, 3, -38], uaR: [-8, -54, -40], faR: [-2, -116, 16], haR: [-57, 11, -28], th: [-8, 0, 5], sk: [13, 0, 0] },
+        { t: 1.02, ease: "io", hips: [2, 0, 0], spine: [2, 0, 0], chest: [-2, 0, 0], neck: [4, 0, 0], head: [11, 0, -3], sh: [0, 0, 3], ua: [-31, -6, -69], fa: [-44, -47, -80], ha: [-62, -14, -5], th: [-9, 0, 5], sk: [15, 0, 0] },
+        { t: 1.34, ease: "io", hips: [1, 0, 0], spine: [0, 0, 0], chest: [-4, 0, 0], neck: [3, 0, 0], head: [8, 0, -4], sh: [0, 0, 5], ua: [-33, -3, -64], fa: [-46, -49, -95], ha: [-62, -16, -5], th: [-6, 0, 5], sk: [11, 0, 0] },
+        { t: 1.60, ease: "out", pos: [0, 0, 0.05], hips: [6, 0, 0], spine: [6, 0, 0], chest: [0, 0, 0], neck: [-5, 0, 0], head: [-5, 0, 0], sh: [0, 0, 2], ua: [-77, 14, -82], fa: [-10, -26, -33], ha: [-62, -2, 0], thL: [-28, 0, 5], skL: [28, 0, 0], thR: [12, 0, 5], skR: [12, 0, 0], ftR: 16 },
+        { t: 2.50, ease: "lin", pos: [0, 0, 0.05], hips: [4, 0, 0], spine: [4, 0, 0], chest: [-3, 0, 0], neck: [-4, 0, 0], head: [-4, 0, 6], sh: [0, 0, 2], ua: [-80, 12, -75], fa: [-11, -30, -37], ha: [-62, -6, 3], thL: [-26, 0, 5], skL: [28, 0, 0], thR: [12, 0, 5], skR: [12, 0, 0], ftR: 14 },
+        { t: 2.95, hips: [5, 0, 2], spine: [6, 0, -2], chest: [2, 0, 0], neck: [6, 0, 0], head: [9, 0, 5], sh: [0, 0, -3], uaL: [3, -8, -66], faL: [4, -24, -2], haL: [-10, 0, 0], uaR: [-6, -53, -42], faR: [-2, -112, 16], haR: [-57, 11, -28], th: [-12, 0, 5], sk: [20, 0, 0] },
+        { t: 3.60 }
       ] },
 
       hit: { dur: 0.62, keys: [
@@ -2932,13 +2934,20 @@
       } };
     },
     special: function (k, m, a) {
-      var beat = function (r) { var p = k.at(m, "chest", [0, 0.05, 0.1]); k.ring(p.x, p.y, p.z, VIE, r, 0.42, 0.035); k.ring(a.px, 0.14, a.pz, VIE, r * 1.7, 0.6, 0.04); k.magic(p.x, p.y, p.z, 6, 0.25, VIE); };
+      var heart = null, n = a.wait && a.wait.healed;
+      var beat = function (r) { var p = k.at(m, "chest", [0, 0.04, 0.1]); k.ring(p.x, p.y, p.z, VIE, r, 0.45, 0.03); k.ring(a.px, 0.14, a.pz, VIE, r * 1.8, 0.65, 0.04); };
       a.gentle = true;
-      return { clip: "special", fade: 0.14, cine: { title: "Transfusion", color: "#ff8a5c", at: 1.0, pan: a.dist > 0.1 ? 0.9 : 0 }, marks: {
-        gather: function () { a.lit = true; beat(0.5); },
-        beat: function () { beat(0.75); },
-        give: function () { [0, 0.12, 0.24].forEach(function (d, i) { setTimeout(function () { if (m.actor) k.plasma(m, i % 2 ? "handR" : "handL", [i % 2 ? -0.05 : 0.05, 0.03, 0], a.x, 0.95, a.z, i === 1 ? VIE2 : VIE, 0.13, i ? null : function () { k.magic(a.x, 0.8, a.z, 8, 0.4, VIE2); }, true); }, d * 1000); }); },
-        contact: function () { var ok = a.wait.healed; k.land(a); k.show(m); k.mend(a.x, a.z, ok); k.ring(a.x, 0.14, a.z, VIE, 1.4, 0.6, 0.05); k.magic(a.x, 0.8, a.z, 18, 0.5, VIE2); }
+      if (a.target) k.face(a.target, a.px, a.pz);       // l'allié se tourne vers elle
+      return { clip: "special", fade: 0.14, cine: { title: n ? "Transfusion : " + n + " PV" : "Transfusion", color: "#ff8a5c", at: 1.0, duo: [1.36, 1.98] }, marks: {
+        gather: function () { a.lit = true; heart = k.heart(m, VIE, VIE2); heart.glow = 0.6; beat(0.5); },
+        beat: function () { heart.glow = 1; beat(0.8); },
+        open: function () { heart.open = 1; },
+        give: function () {
+          k.give(heart, a, 0.46, 0.62, VIE, VIE2, function () {
+            var ok = a.wait.healed; k.land(a); k.gift(a, VIE, VIE2); k.stop(0.05); k.shake(0.05);
+            if (ok) k.inhale(a.target, 1.5);
+          });
+        }
       } };
     },
     defeat: function (k, m) {
@@ -2948,7 +2957,7 @@
       } };
     },
     tick: function (k, m, a, aura, now) {
-      if (m.charging && !a && now - (m.emberAt || 0) > 420 && !k.busy()) { m.emberAt = now; var h = k.at(m, "handL", [0.05, 0.03, 0]); k.magic(h.x, h.y, h.z, 1, 0.05, VIE); }
+      if (m.charging && !a && now - (m.emberAt || 0) > 420 && !k.busy()) { m.emberAt = now; var h = k.at(m, "handL", [0.05, 0.03, 0]); k.sparks(h.x, h.y, h.z, VIE, 2, 0.12, 0.7, 0.6, 0.016); }
     },
     aura: function (tok, m, a) { return a && a.kind === "special" ? (a.lit ? 0.45 : 0.1) : m.charging ? 0.25 : 0; }
   });

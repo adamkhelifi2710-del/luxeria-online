@@ -455,6 +455,42 @@ test("chaque squelette porte les os que sa définition anime, et chaque héros a
   });
 });
 
+test("chaque capacité lancée prévient la vue 3D, et l'effet attend la cinématique", async (t) => {
+  /* Sans ce signal la règle s'applique, mais le champion ne joue ni son geste ni sa cinématique :
+     c'est arrivé à MOM'S. On lance donc chaque capacité avec les vraies règles. */
+  const context = vm.createContext({ window: {}, Math, Object }), aimed = {};
+  vm.runInContext(read("anim3d.js"), context);
+  context.LuxAnim = { ease: context.window.LuxAnim.ease, define: (id, def) => { aimed[id] = !!def.aimed; } };
+  vm.runInContext(read("heroes3d.js"), context);
+  const game = require("../server/engine").createEngine({ mode: "classic", version: "v1x", turnSeconds: 15, send() {} });
+  t.after(() => game.dispose());
+  const run = (code) => JSON.parse(vm.runInContext(`JSON.stringify((() => { ${SCENE} ${code} })() || null)`, game.context));
+  const ids = run(`luxAnim = function (kind, d) { globalThis.seen.push([kind, d.phase || "", d.id]); }; afterStrike = function (f) { f(); };
+    askChoicePrompt = function (o) { return Promise.resolve(o.options[0].value); }; askCalixType = function (id, types) { applyCalixTypeChoice(types[0]); }; return GAME.characters.map(function (c) { return c.id; });`);
+  assert.equal(ids.length, 20);
+  let cast = 0;
+  for (const id of ids) {
+    const foe = id === "braut" ? "vini" : "braut", ally = id === "ad" ? "jay" : "ad", x = id === "dicrum" ? 3 : 5, y = id === "dicrum" ? 2 : 5;
+    const list = [["A", id, x, y], ["A", ally, id === "dicrum" ? 2 : 5, id === "dicrum" ? 2 : 4, 4], ["B", foe, id === "dicrum" ? 8 : 6, y]];
+    const passive = run(`sc(${JSON.stringify(list)}); setActiveMap("map1"); globalThis.seen = []; var auto = abilityStatus(tokenById("A${id}")).auto; if (!auto) useAbility("A${id}"); return auto;`);
+    if (passive) continue;
+    cast++;
+    for (const [cx, cy] of [[8, 2], [6, 5], [5, 4], [5, 6], [4, 5], [7, 6]]) {
+      if (!run(`return !!pendingAbility;`)) break;
+      run(`resolvePendingOnCell(${cx}, ${cy}); return 0;`);
+      await new Promise((r) => setImmediate(r));
+    }
+    const seen = run(`return seen;`), own = seen.filter((e) => e[0] === "special" && e[2] === "A" + id);
+    assert.ok(!run(`return !!pendingAbility;`), `${id} : capacité restée en attente`);
+    assert.ok(own.length && own[0][1] === "", `${id} : la vue 3D ne sait pas que la capacité est lancée`);
+    if (!aimed[id]) continue;
+    const release = seen.findIndex((e) => e[0] === "special" && e[1] === "release"), effect = seen.findIndex((e) => (e[0] === "heal" || e[0] === "hit") && e[2] !== "A" + id);
+    assert.ok(release > 0, `${id} : la vue 3D ne sait pas sur qui la capacité part`);
+    assert.ok(effect < 0 || release < effect, `${id} : l'effet s'affiche avant la cinématique`);
+  }
+  assert.equal(cast, 18, "KOGA et XIXZ sont les seuls passifs.");
+});
+
 test("les vingt champions ne sont réunis que dans la version V1.X", () => {
   const app = read("app.js"), pick = new Function(app.match(/const VERSION_V01_CHAMPIONS[\s\S]*?\n\};/)[0] + "; return VERSION_CHAMPIONS;")();
   assert.deepEqual(Object.values(pick).map((l) => l.length), [10, 15, 20]);

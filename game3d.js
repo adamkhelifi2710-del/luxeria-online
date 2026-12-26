@@ -622,13 +622,32 @@
     }
     board = LuxBoard.cells(ctx);
     gStatic.add(board.group);
+    lightBoard();
+  }
+
+  function lightBoard() {
     var picked = LuxBoard.pickLights(board.lights, lamps.length);
     lamps.forEach(function (l, i) {
       var q = picked[i];
-      l.intensity = q ? q.i : 0;
+      l.lent = null; l.intensity = q ? q.i : 0;
       if (q) { l.color.copy(lin(q.c)); l.distance = q.d; l.position.set(q.x, q.y, q.z); }
     });
+  }
 
+  /* Un effet éclaire vraiment la scène en empruntant la lampe la moins utile de la carte : leur
+     nombre ne change jamais (sinon toutes les matières se recompilent). returnLamp() la rend. */
+  function borrowLamp(P, color, reach) {
+    function far(l) { return l.intensity ? l.position.distanceTo(P) : 99; }
+    var l = finale ? null : lamps.filter(function (q) { return !q.lent; }).sort(function (a, b) { return far(b) - far(a); })[0];
+    if (!l) return null;
+    l.lent = { c: l.color.clone(), i: l.intensity, d: l.distance, p: l.position.clone() };
+    l.color.copy(lin(color)); l.distance = reach; l.intensity = 0; l.position.copy(P);
+    return l;
+  }
+  function returnLamp(l) {
+    var h = l && l.lent; if (!h) return;
+    l.color.copy(h.c); l.distance = h.d; l.position.copy(h.p); l.intensity = 0; l.lent = null;
+    if (h.i) addEffect(new THREE.Group(), 0.5, 0, function (e, u) { if (!l.lent && !finale) l.intensity = h.i * u; });
   }
 
   /* Lumière et brume de la carte. Une pluie en cours garde sa teinte : elle
@@ -1974,6 +1993,14 @@
       }
     }
     A.update(m.iced && !a ? 0 : dt, dist);      // gelé : l'animation se fige
+    if (m.breath) {
+      var br = m.breath, bw = Math.sin(Math.min(1, br.t / br.dur * 1.5) * Math.PI / 2) * (1 - easeInOutSine(clamp01(br.t / br.dur * 2 - 1)));
+      br.t += dt;
+      [["spine", -7], ["chest", -13], ["neck", -7], ["head", -10]].forEach(function (q) { A.bones[q[0]].rotateX(q[1] * bw * Math.PI / 180); });
+      ["L", "R"].forEach(function (S, i) { A.bones["upperArm" + S].rotateZ((i ? -1 : 1) * 13 * bw * Math.PI / 180); });
+      A.u.uHeat.value = Math.max(A.u.uHeat.value, 0.5 * bw);
+      if (br.t >= br.dur || m.iced) m.breath = null;
+    }
     if (a && a.kind !== "move" && A.done) { if (a.wait) land(a); KIT.absorb(m); m.act = null; }
 
     /* orientation : toujours par le plus court chemin */
@@ -2185,6 +2212,16 @@
     portal: function () { fxPortal.apply(null, arguments); },
     swap: function () { fxSwap.apply(null, arguments); },
     magic: function () { fxMagic.apply(null, arguments); },
+    heart: function (m, c, c2) { return fxHeart(m, c, c2); },
+    /* du cœur tenu en main à la poitrine de l'allié : cœur en tête, fil de vie derrière */
+    give: function (o, a, dur, hold, c, c2, hit) {
+      var from = heroPos(o.m, "handL", [0.05, 0, 0]).add(heroPos(o.m, "handR", [-0.05, 0, 0])).multiplyScalar(0.5); from.y += 0.15;
+      var L = { from: from, to: a.target && a.target.actor ? heroPos(a.target, "chest", [0, 0.04, 0.06]) : new THREE.Vector3(a.x, 0.9, a.z), h: 0.08 + 0.09 * a.dist };
+      o.fly(L, dur, hit); fxLife(L, dur, hold, c, c2);
+    },
+    gift: function (a, c, c2) { fxGift(a.x, a.z, a.target ? heightOf(a.target) : 1.3, c, c2); },
+    /* l'allié reprend son souffle : buste ouvert, tête levée, par-dessus sa pose du moment */
+    inhale: function (m, dur) { if (m && m.actor && !m.iced) { m.breath = { t: 0, dur: dur }; m.actor.u.uFlash.value = 0.05; } },
     birth: function () { fxBirth.apply(null, arguments); },
     die: function () { fxDie.apply(null, arguments); },
     dieDrop: function () { fxDieDrop.apply(null, arguments); },
@@ -3414,6 +3451,90 @@
   }
 
   /* Étincelles qui montent en scintillant. */
+  /* ---- vie donnée (MOM'S) ---- */
+
+  /* Cœur taillé à facettes : une boule pincée, creusée en haut, pointue en bas. */
+  function heartMesh(r, mat, detail) {
+    var g = new THREE.IcosahedronGeometry(1, detail), p = g.attributes.position;
+    for (var i = 0; i < p.count; i++) { var x = p.getX(i), y = p.getY(i); p.setXYZ(i, x * 1.06, y * 0.9 + Math.abs(x) * 0.82 - 0.24, p.getZ(i) * (0.64 + 0.14 * y)); }
+    g.scale(r, r, r); g.computeVertexNormals();
+    return new THREE.Mesh(g, mat);
+  }
+  function heartMat(color, force) { return std(color, { emissive: color, emissiveIntensity: force, roughness: 0.42, metalness: 0, transparent: true }); }
+  /* lueur posée derrière un point, vue de la caméra : elle se voit même sur un ciel clair */
+  function behind(s, P, d) { s.position.copy(P).sub(camera.position).normalize().multiplyScalar(d).add(P); }
+  /* deux coups rapprochés, comme un vrai battement */
+  function pulse(t) { var p = t % 0.5; return Math.exp(-Math.pow((p - 0.07) / 0.045, 2)) + 0.6 * Math.exp(-Math.pow((p - 0.22) / 0.05, 2)); }
+  function lifeAt(L, q, v) { v.lerpVectors(L.from, L.to, q); v.y += Math.sin(q * Math.PI) * L.h; return v; }
+
+  /* Le cœur suit les deux mains (glow : lueur, open : il se montre), puis s'envole. */
+  function fxHeart(m, color, gold) {
+    var grp = new THREE.Group(), mat = heartMat(0xe0120f, 0.7), core = heartMesh(0.082, mat, 2), halo = soft(color, false, 1), hot = soft(gold, true, 1), lamp = null, t = 0, open = 0, glow = 0, P = heroPos(m, "chest", [0, 0, 0.1]);
+    var o = { m: m, glow: 0, open: 0, path: null, fly: function (L, dur, hit) { o.path = L; o.dur = dur; o.hit = hit; o.t = 0; } };
+    grp.add(halo, core, hot);
+    lamp = borrowLamp(P, 0xff8a4e, 3.2);
+    addEffect(grp, 9, 0, function (e, u, dt) {
+      t += dt; glow += (o.glow - glow) * Math.min(1, dt * 9); open += (o.open - open) * Math.min(1, dt * 11);
+      var b = pulse(t);
+      if (o.path) {
+        o.t += dt; var q = clamp01(o.t / o.dur); lifeAt(o.path, easeInOutSine(q), P);
+        if (q >= 1) { e.t = e.dur; if (o.hit) o.hit(); }
+      } else {
+        if (!m.actor || m.dying || t > 6) { e.t = e.dur; return; }
+        P.copy(heroPos(m, "handL", [0.045, 0, 0])).add(heroPos(m, "handR", [-0.045, 0, 0])).multiplyScalar(0.5); P.y += 0.115 * open;
+      }
+      core.visible = open > 0.03; core.position.copy(P); core.scale.setScalar(Math.max(0.01, open * (1 + 0.24 * b))); core.rotation.y = m.body.rotation.y + Math.sin(t * 2.2) * 0.35; mat.emissiveIntensity = 0.65 + 0.3 * b;
+      behind(halo, P, 0.12); halo.scale.setScalar((0.4 + 0.36 * glow) * (1 + 0.26 * b)); halo.material.opacity = Math.min(0.7, glow * (0.44 + 0.24 * b));
+      behind(hot, P, 0.1); hot.scale.setScalar(0.34 + 0.14 * b); hot.material.opacity = Math.min(0.7, glow * (0.3 + 0.3 * b));
+      if (lamp) { lamp.position.copy(P); lamp.position.y += 0.05; lamp.intensity = glow * (1.5 + 1.9 * b); }
+    }, function () { returnLamp(lamp); });
+    return o;
+  }
+
+  /* Fil de vie : deux brins qui s'enroulent derrière le cœur, restent tendus le temps
+     de deux battements, puis sont bus par l'allié. */
+  function fxLife(L, dur, hold, color, gold) {
+    var grp = new THREE.Group(), out = 0.34, all = dur + hold + out, l = [], orbs = [], D = new THREE.Vector3().subVectors(L.to, L.from).normalize(), S = new THREE.Vector3(-D.z, 0, D.x), v = new THREE.Vector3();
+    /* chaque brin : une âme claire et nette, une gaine de couleur autour */
+    [[0xff2a1a, 0.036, 0.5, 0xffd2bd, 0.012], [0xff9a1e, 0.026, 0.45, 0xfff2cf, 0.009]].forEach(function (c, j) {
+      var pts = [];
+      for (var i = 0; i <= 34; i++) {
+        var q = i / 34, r = 0.012 + 0.085 * Math.pow(Math.sin(q * Math.PI), 0.7), a = q * 10.5 + j * Math.PI;
+        lifeAt(L, q, v); pts.push(new THREE.Vector3(v.x + S.x * Math.cos(a) * r, v.y + Math.sin(a) * r, v.z + S.z * Math.cos(a) * r));
+      }
+      var line = new THREE.CatmullRomCurve3(pts);
+      [[c[0], c[1], c[2]], [c[3], c[4], 1]].forEach(function (k, n) {
+        var g = new THREE.TubeGeometry(line, 84, k[1], 6), me = new THREE.Mesh(g, fxMat(k[0], k[2], false));
+        me.material.depthWrite = !!n; me.renderOrder = n;      // l'âme écrit sa profondeur : la mise au point la garde nette
+        grp.add(me); l.push({ me: me, n: g.index.count, o: k[2] });
+      });
+    });
+    for (var i = 0; i < 9; i++) { var s = soft(i % 3 ? color : gold, true, i % 3 ? 0.2 : 0.3); grp.add(s); orbs.push(s); }
+    addEffect(grp, all, 0, function (e, u) {
+      var t = u * all, head = easeInOutSine(clamp01(t / dur)), tail = easeInOutSine(clamp01((t - dur - hold) / out)), b = pulse(t);
+      l.forEach(function (q) { var a = Math.floor(q.n * tail / 36) * 36; q.me.geometry.setDrawRange(a, Math.max(0, Math.floor(q.n * head / 36) * 36 - a)); q.me.material.opacity = q.o * (0.75 + 0.25 * b); });
+      orbs.forEach(function (s, i) { var q = (t * 1.9 + i / orbs.length) % 1; lifeAt(L, q, s.position); s.material.opacity = q < head && q > tail ? 0.85 * Math.sin(q * Math.PI) + 0.1 : 0; });
+    });
+  }
+
+  /* La vie arrive : halo chaud derrière l'allié, ondes au sol, petits cœurs qui montent en spirale. */
+  function fxGift(x, z, h, color, gold) {
+    var grp = new THREE.Group(), l = [], mats = [heartMat(0xe8160f, 0.8), heartMat(0xffa21f, 0.6)], C = new THREE.Vector3(x, h * 0.58, z), lamp = borrowLamp(new THREE.Vector3(x, h * 0.8, z), 0xff9a5a, 3.6), i;
+    var glow = [soft(0xff4f2a, false, 1), soft(0xffb84a, false, 1)]; grp.add(glow[0], glow[1]);
+    for (i = 0; i < 13; i++) { var c = heartMesh(i % 3 ? 0.05 : 0.078, mats[i % 4 === 3 ? 1 : 0], 1); grp.add(c); l.push({ s: c, a: i * 2.4, d: (i % 6) * 0.075, r: 0.4 + (i % 3) * 0.1, v: 0.8 + (i % 4) * 0.14 }); }
+    addEffect(grp, 1.55, 0, function (e, u) {
+      var t = u * 1.55, k = Math.min(1, t / 0.12) * (1 - easeInCubic(u)), b = pulse(t), w = 1 + 0.12 * b;
+      glow.forEach(function (s, j) { behind(s, C, 0.55 - j * 0.1); s.scale.set((j ? 1.5 : 2.5) * w, h * (j ? 1.5 : 2) * w, 1); s.material.opacity = (j ? 0.75 : 0.8) * k; });
+      if (lamp) lamp.intensity = 2.6 * k * (0.75 + 0.5 * b);
+      l.forEach(function (p) {
+        var q = clamp01((t - p.d) / 1.05), a = p.a + q * 3.6;
+        p.s.visible = q > 0 && q < 1; p.s.position.set(x + Math.cos(a) * p.r, 0.2 + q * h * p.v * 1.1, z + Math.sin(a) * p.r);
+        p.s.scale.setScalar(Math.max(0.01, Math.sin(Math.min(1, q * 1.6) * Math.PI * 0.5) * (1 - easeInCubic(q)))); p.s.rotation.y = a * 1.4;
+      });
+    }, function () { returnLamp(lamp); });
+    [0, 0.14, 0.62].forEach(function (d, i) { fxRingPulse(x, 0.14, z, i === 1 ? gold : color, 1.5 - i * 0.15, 0.7, 0.045, d); });
+  }
+
   function fxMagic(x, y, z, n, spread, color) {
     if (effects.length > 60) return;
     var l = [];
@@ -3578,6 +3699,55 @@
 
   /* ---------------- cinématique de capacité ---------------- */
 
+  /* Plans à deux (cine.duo : instants du deuxième et du troisième) : le visage de qui donne, les
+     deux de profil, puis qui reçoit. s : côté filmé, y : caméra plus haute si les murs gênent. */
+  var DUO_FOV = 42;
+  function duoShots(H, a, s, y) {
+    var ux = a.dx, uz = a.dz, D = a.dist, T = heightOf(a.target), wide = Math.tan(DUO_FOV * Math.PI / 360) * camera.aspect;
+    function shot(cx, cz, an, R, h, ly) {
+      var c = Math.cos(an) * R, q = Math.sin(an) * R * s;
+      return { x: cx, y: ly, z: cz, px: cx + ux * c - uz * q, py: h + y, pz: cz + uz * c + ux * q };
+    }
+    return [
+      shot(H.x, H.z, D > 1.9 ? 0.72 : D > 1.2 ? 0.92 : 1.2, Math.max(1.8, 0.56 / wide), 1.3, 1.12),
+      shot((H.x + a.x) / 2, (H.z + a.z) / 2, 1.45, Math.max((Math.max(T, 1.65) + 0.2) / 0.6, (D / 2 + 0.62) / wide), 1.5, 0.92),
+      shot(a.x, a.z, Math.PI - 1, Math.max(T * 1.62, 0.72 / wide), T * 0.92, T * 0.58)
+    ];
+  }
+
+  /* Le côté le plus dégagé, à égalité celui où se trouve déjà la caméra. */
+  function duoPlan(m, a, times) {
+    var H = m.g.position, best = null, rc = new THREE.Raycaster(), C = new THREE.Vector3(), B = new THREE.Vector3(), now = Math.atan2(camera.position.x - H.x, camera.position.z - H.z);
+    rc.camera = camera;
+    [0, 0.7].forEach(function (y) {
+      [1, -1].forEach(function (s) {
+        var S = duoShots(H, a, s, y), turn = Math.atan2(S[0].px - H.x, S[0].pz - H.z) - now, bad = y + Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) * 0.12;
+        [[0, H], [1, H], [1, a], [2, a]].forEach(function (q) {
+          var P = S[q[0]]; C.set(P.px, P.py, P.pz); B.set(q[1].x, 0.95, q[1].z).sub(C);
+          var far = B.length(), flat = Math.hypot(B.x, B.z) || 1, bx = B.x / flat, bz = B.z / flat;
+          rc.set(C, B.normalize()); rc.far = far;
+          if (board && rc.intersectObject(board.blockers, false).length) bad++;
+          Object.keys(tokenMeshes).forEach(function (k) {
+            var t = tokenMeshes[k]; if (t === m || t === a.target) return;
+            var x = t.g.position.x - C.x, z = t.g.position.z - C.z, al = x * bx + z * bz;
+            if (al > -0.4 && al < flat - 0.3 && Math.abs(x * bz - z * bx) < 0.5) bad += 1.2;
+          });
+        });
+        if (!best || bad < best.bad) best = { bad: bad, s: s, y: y, t: times, a: a };
+      });
+    });
+    return best;
+  }
+
+  function duoStep(H, t) {
+    var D = cine.duo, Q = duoShots(H, D.a, D.s, D.y), e1 = easeInOutSine(clamp01((t - D.t[0]) / 0.5)), e2 = easeInOutSine(clamp01((t - D.t[1]) / 0.55)), o = {};
+    function blend(a, b, c) { var v = a + (b - a) * e1; return v + (c - v) * e2; }
+    ["x", "y", "z", "px", "py", "pz"].forEach(function (k) { o[k] = blend(Q[0][k], Q[1][k], Q[2][k]); });
+    /* on s'approche doucement pendant chaque plan */
+    var near = blend(1.12 - 0.16 * clamp01(t / D.t[0]), 1, 1.08 - 0.14 * clamp01((t - D.t[1]) / 1.2));
+    return { P: { x: o.x, z: o.z }, ly: o.y, y: o.y + (o.py - o.y) * near, R: Math.hypot(o.px - o.x, o.pz - o.z) * near, an: Math.atan2(o.px - o.x, o.pz - o.z) };
+  }
+
   function startCine(m, a, o, dur) {
     if (calmMotion || !opts.cine) return;
     var P = m.g.position, best = null;
@@ -3604,10 +3774,11 @@
       var F = o.follow.g.position, side = Math.atan2(F.x - P.x, F.z - P.z) + Math.PI / 2, now = Math.atan2(camera.position.x - P.x, camera.position.z - P.z);
       best = { an: Math.cos(side - now) < 0 ? side + Math.PI : side, y: 0 };
     }
-    cine = { m: m, t: 0, dur: dur, at: o.at, pan: o.pan || 0, tx: a.x, tz: a.z, w: 0, tall: o.tall || 0, follow: o.follow || null, an: best.an, y: best.y, side: Math.sign(Math.sin(best.an - m.yaw)) || 1 };
+    cine = { duo: o.duo && a.target && a.dist > 0.1 ? duoPlan(m, a, o.duo) : null, m: m, t: 0, dur: dur, at: o.at, pan: o.pan || 0, tx: a.x, tz: a.z, w: 0, tall: o.tall || 0, follow: o.follow || null, an: best.an, y: best.y, side: Math.sign(Math.sin(best.an - m.yaw)) || 1 };
     var box = el("b3d-cine"), nm = el("b3d-cine-name"), host = el("board3d");
     if (nm) nm.textContent = o.title;
-    if (box) { box.style.setProperty("--cine", o.color); box.classList.add("on"); }
+    if (cine.duo) cine.fill = borrowLamp(m.g.position, 0xffe2c4, 5);
+    if (box) { box.style.setProperty("--cine", o.color); box.classList.toggle("veil", !!cine.duo); box.classList.add("on"); }
     if (host) host.classList.add("cine");
     document.body.classList.add("b3d-cine-on");
   }
@@ -3620,20 +3791,20 @@
     cine.t += dt;
     var t = cine.t, D = cine.dur;
     cine.w = t < 0.4 ? easeInOutSine(t / 0.4) : t > D - 0.55 ? 1 - easeInOutSine(clamp01((t - D + 0.55) / 0.55)) : 1;
-    renderer.toneMappingExposure = 1.12 - 0.3 * cine.w;
+    renderer.toneMappingExposure = 1.12 - (cine.duo ? 0.44 : 0.3) * cine.w;
     if (t > D - 0.6) {
       var box = el("b3d-cine"), host = el("board3d");
       if (box) box.classList.remove("on");
       if (host) host.classList.remove("cine");
       document.body.classList.remove("b3d-cine-on");
     }
-    if (t >= D) { cine = null; renderer.toneMappingExposure = 1.12; if (focusPass) focusPass.release(); }
+    if (t >= D) { returnLamp(cine.fill); cine = null; renderer.toneMappingExposure = 1.12; if (focusPass) focusPass.release(); }
   }
 
   function applyCine() {
     var look = null;
     if (cine) {
-      rig.setFov(camera.fov + (45 - camera.fov) * cine.w);
+      rig.setFov(camera.fov + ((cine.duo ? DUO_FOV : 45) - camera.fov) * cine.w);
       var H = cine.m.g.position, t = cine.t, roar = easeInOutSine(clamp01((t - cine.at) / 0.4));
       /* certaines capacités montrent ensuite la cible */
       var pan = cine.pan ? easeInOutSine(clamp01((t - cine.pan) / 0.3)) : 0;
@@ -3648,6 +3819,8 @@
         P = { x: H.x + (V.x - H.x) * k, z: H.z + (V.z - H.z) * k };
         R = 4.9 + 0.45 * Math.hypot(V.x - H.x, V.z - H.z); ly = 1.5 + 0.5 * V.y; pos.y = 2.9 + 0.3 * V.y;
       }
+      if (cine.duo) { var U = duoStep(H, t); P = U.P; R = U.R; an = U.an; ly = U.ly; pos.y = U.y; }
+      cine.eye = P;
       look = rig.look.clone().lerp(new THREE.Vector3(P.x, ly, P.z), cine.w);
       /* on tourne autour du héros au lieu de le traverser */
       var a0 = Math.atan2(camera.position.x - P.x, camera.position.z - P.z), da = Math.atan2(Math.sin(an - a0), Math.cos(an - a0));
@@ -3660,6 +3833,8 @@
       camera.position.y += (Math.random() - 0.5) * amp;
     }
     if (look) camera.lookAt(look);
+    /* visages lisibles : une lumière douce vient du côté de la caméra */
+    if (cine && cine.fill) { cine.fill.position.set(cine.eye.x, 1.1, cine.eye.z).lerp(camera.position, 0.6); cine.fill.position.y += 0.35; cine.fill.intensity = 1.6 * cine.w; }
   }
 
 
@@ -3761,7 +3936,7 @@
     world.add(F.halo);
     [[1.1, 2.1, 2.2, 0xffedcf, 2.4], [-1.6, 1.9, -1.8, tint, 3.2]].forEach(function (L, i) {
       var l = lamps[i], c = Math.cos(S.yaw), s = Math.sin(S.yaw);
-      l.color.copy(lin(L[3])); l.intensity = L[4]; l.distance = 8;
+      l.lent = null; l.color.copy(lin(L[3])); l.intensity = L[4]; l.distance = 8;
       l.position.set(S.x + L[0] * c + L[2] * s, STAGE + L[1], S.z - L[0] * s + L[2] * c);
     });
   }
@@ -4114,7 +4289,7 @@
     placeTags();
 
     if (cine && focusPass && cine.w > 0.02 && STEPS[perf.step].blur) {
-      var f = cine.m.g.position;
+      var f = cine.duo && cine.eye || cine.m.g.position;
       focusPass.render(scene, camera, Math.max(1.2, Math.hypot(camera.position.x - f.x, camera.position.y - 0.9, camera.position.z - f.z)), cine.follow ? cine.w * 0.5 : cine.w);
     } else if (finale && finale.blur > 0.02 && focusPass && STEPS[perf.step].blur) focusPass.render(scene, camera, finale.range, finale.blur);
     else renderer.render(scene, camera);

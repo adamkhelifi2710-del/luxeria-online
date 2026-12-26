@@ -175,6 +175,9 @@
 .b3d-cine::before { top: 0; transform: translateY(-101%); }
 .b3d-cine::after { bottom: 0; transform: translateY(101%); }
 .b3d-cine.on::before, .b3d-cine.on::after { transform: none; }
+/* scène assombrie sur les bords (MOM'S) : seule son opacité bouge, donc aucun coût */
+.b3d-cine i { position: absolute; inset: 0; z-index: -1; opacity: 0; transition: opacity .45s ease; background: radial-gradient(ellipse at 50% 48%, rgba(24, 6, 12, 0) 34%, rgba(24, 6, 12, .74) 100%); }
+.b3d-cine.on.veil i { opacity: 1; }
 .b3d-cine span { position: absolute; left: 6%; bottom: 15%; font-family: var(--font); font-size: clamp(20px, 4vw, 42px); font-weight: 700; color: #fff; text-shadow: 0 2px 0 #000, 0 0 24px var(--cine, #ff7a22); opacity: 0; transform: translateX(-40px); transition: opacity .3s, transform .45s cubic-bezier(.2, 1.2, .4, 1); }
 .b3d-cine.on span { opacity: 1; transform: none; }
 body.b3d-cine-on .nav-menu-btn { opacity: 0; pointer-events: none; }
