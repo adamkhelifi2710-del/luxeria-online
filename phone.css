@@ -814,7 +814,7 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
   .phone .home-layout:not(.gaucher) .champ-sheet .champ-line:last-child { right: calc(var(--col) + 10px); }
 
   /* ---- Partie : équipes en haut, champion à gauche, actions sous le pouce droit ---- */
-  .phone { --wing: min(222px, 29vw); }
+  .phone { --wing: clamp(208px, 29vw, 222px); }
   .phone .side { width: max-content; max-width: 36vw; }
   .phone #hud-banner { width: auto; min-width: 64px; min-height: 0; grid-auto-flow: column; gap: 10px; padding: 3px 12px 4px; }
   .phone .hud-timer { font-size: 21px; }

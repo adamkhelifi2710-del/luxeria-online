@@ -343,7 +343,12 @@
     var half = phone() ? 17 : 31;
     spots.sort(function (a, b) { return b.y - a.y; });
     spots.forEach(function (s, i) {
-      for (var j = 0; j < i; j++) { var o = spots[j]; if (Math.abs(o.x - s.x) < half * (o.k + s.k) && s.y > o.y - 21 * o.k && s.y < o.y + 21) { s.y = o.y - 22 * o.k; } }
+      for (var j = 0; j < i; j++) {
+        var o = spots[j]; if (Math.abs(o.x - s.x) >= half * (o.k + s.k) || s.y <= o.y - 21 * o.k || s.y >= o.y + 21) continue;
+        /* téléphone : contre le bandeau, il n'y a plus de place au-dessus ; elles se mettent côte à côte */
+        if (phone() && o.y - 22 * o.k < tagTop - 8) { s.x = o.x + (s.x < o.x ? -1 : 1) * (o.e.offsetWidth * o.k + s.e.offsetWidth * s.k + 6) / 2; s.y = o.y; }
+        else s.y = o.y - 22 * o.k;
+      }
       s.e.style.transform = "translate(" + s.x.toFixed(1) + "px," + s.y.toFixed(1) + "px) translate(-50%,-100%) scale(" + s.k.toFixed(2) + ")";
     });
     Object.keys(tagEls).forEach(function (id) { if (!live[id]) { tagEls[id].remove(); delete tagEls[id]; delete shown[id]; } });
