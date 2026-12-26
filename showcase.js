@@ -11,7 +11,7 @@
 
   var CALM = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var TALL = window.matchMedia("(max-aspect-ratio: 5/4)");
-  var FACES = ["abyss", "ad", "ark", "betta", "braut", "calix", "cazou", "dicrum", "fakie", "guard", "jay", "koga", "prince", "ranium", "rapido", "scrab", "se7en", "vini", "xixz"]; // ordre de portraits*.png, comme draft.js
+  var FACES = ["abyss", "ad", "ark", "betta", "braut", "calix", "cazou", "dicrum", "fakie", "guard", "jay", "koga", "moms", "prince", "ranium", "rapido", "scrab", "se7en", "vini", "xixz"]; // ordre de portraits*.png, comme draft.js
 
   var skins = {}, open = false, waiting = false, lastT = 0, loop = 0;
 

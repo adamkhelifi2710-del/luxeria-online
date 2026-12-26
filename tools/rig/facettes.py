@@ -1,7 +1,7 @@
 """Taille a facettes : cailloux, futs, blocs et nappes, assembles par os puis peints facette par facette avec les
 teintes relevees sur la planche. Sert aux champions modeles a la main (ark.py). Unites : hauteur 1, regard +z,
 main gauche +x, pose en T ; toutes les rotations de repos sont nulles, comme dans anim3d.js."""
-import json, time
+import hashlib, json, time
 from pathlib import Path
 import numpy as np, manifold3d as m3, xatlas
 from PIL import Image
@@ -81,8 +81,8 @@ def nappe(S, uv, bord, e, seed=0, sens=None, pointes=()):
 
 # ---------------------------------------------------------------- squelette
 def pose(J, st):
-    """Place et orientation de chaque os pour une pose du jeu (degres, ordre XYZ, y et z inverses a droite)."""
-    W = {}; full = {}
+    """Place et orientation de chaque os pour une pose du jeu (degres, ordre XYZ, y et z inverses a droite). glisse : decalages d'os, {os: (x, y, z)}."""
+    W = {}; full = {}; gl = st.get('glisse', {})
     for k, v in st.items():
         for s in ('L', 'R'):
             for c, l in (('sh', 'shoulder'), ('ua', 'upperArm'), ('fa', 'foreArm'), ('ha', 'hand'), ('th', 'thigh'), ('sk', 'shin')):
@@ -90,7 +90,7 @@ def pose(J, st):
         if k in J: full[k] = v
     for b, (p, x) in J.items():
         r = np.array(full.get(b, (0, 0, 0)), float); m = -1 if b[-1] == 'R' and p else 1; R = Ro.from_euler('XYZ', r * [1, m, m], degrees=True).as_matrix()
-        W[b] = (R, A(*x)) if p is None else (W[p][0] @ R, W[p][1] + W[p][0] @ (A(*x) - A(*J[p][1])))
+        W[b] = (R, A(*x)) if p is None else (W[p][0] @ R, W[p][1] + W[p][0] @ (A(*x) - A(*J[p][1]) + A(*gl.get(b, (0, 0, 0)))))
     return W
 
 
@@ -156,9 +156,13 @@ class Atelier:
         Po = P.copy(); Xo, No = X, N
         if ouvre: jb = s.os.index(ouvre[0]); Rj = Ro.from_euler('x', ouvre[1], degrees=True).as_matrix(); piv = A(*s.J[ouvre[0]][1]); vj = np.unique(F[B == jb]); Po[vj] = (P[vj] - piv) @ Rj.T + piv; h = os_ == jb; Xo, No = X.copy(), N.copy(); Xo[h] = (X[h] - piv) @ Rj.T + piv; No[h] = N[h] @ Rj.T
         I = np.zeros(Z.shape, int) - 1; I[Z] = np.arange(len(X)); half = I[::2, ::2]; hz = half >= 0; q = half[hz]; pr, lo = np.zeros(len(q)), np.zeros(len(q)); ia = np.array([b.startswith(isole) for b in s.os]); porte = np.array([bool(s.mats[m].get('ombre', 1)) for m in noms])      # les bras bougent : ils ne salissent pas le corps, ni lui les bras ; matiere ombre=0 (monture) : n'assombrit rien
-        for v in (True, False):
-            w = ia[os_[q]] == v
-            if w.any(): pr[w], lo[w] = ombre(Po, F[(ia[B] == v) & porte[M]], Xo[q[w]], No[q[w]], s.rayons)
+        cle = hashlib.md5(b''.join(np.ascontiguousarray(v).tobytes() for v in (Po, F, Xo[q], ia[B], porte[M])) + bytes([s.rayons % 256])).hexdigest(); fo_ = d / 'ombres.npz'; garde_ = np.load(fo_) if fo_.exists() else {}      # meme volume : les ombres deja calculees resservent
+        if str(garde_.get('cle', '')) == cle: pr, lo = garde_['pr'], garde_['lo']
+        else:
+            for v in (True, False):
+                w = ia[os_[q]] == v
+                if w.any(): pr[w], lo[w] = ombre(Po, F[(ia[B] == v) & porte[M]], Xo[q[w]], No[q[w]], s.rayons)
+            np.savez(fo_, cle=cle, pr=pr, lo=lo)
         H = np.zeros(half.shape + (2,), 'f4'); H[hz] = np.c_[pr, lo]; H = spread(H, hz); H = np.asarray([np.asarray(Image.fromarray(H[..., i]).resize((size, size), Image.BILINEAR)) for i in (0, 1)]); pr, lo = H[0][Z], H[1][Z]; say('ombres')
         n1, n2, n3 = (np.asarray(noise(X, fq, sd), 'f8') for fq, sd in ((13, 1), (58, 2), (420, 3))); n1, n2, n3 = ((v - np.median(v)) / max(np.percentile(np.abs(v - np.median(v)), 95), 1e-6) for v in (n1, n2, n3))
         gm = rng(9); pick = gm.integers(0, len(X), 900); tr_ = cKDTree(X); grain = np.zeros(len(X)); [np.maximum.at(grain, np.array(ix, int), v) for ix, v in ((tr_.query_ball_point(X[p], q), v) for p, q, v in zip(pick, gm.uniform(.0006, .0017, 900), gm.uniform(.3, 1, 900))) if ix]

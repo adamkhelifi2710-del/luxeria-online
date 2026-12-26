@@ -7,7 +7,7 @@
 (function () {
   "use strict";
 
-  var FIGURES = ["abyss", "ad", "ark", "betta", "braut", "calix", "cazou", "dicrum", "fakie", "guard", "jay", "koga", "prince", "ranium", "rapido", "scrab", "se7en", "vini", "xixz"];
+  var FIGURES = ["abyss", "ad", "ark", "betta", "braut", "calix", "cazou", "dicrum", "fakie", "guard", "jay", "koga", "moms", "prince", "ranium", "rapido", "scrab", "se7en", "vini", "xixz"];
   var SKIN = { A: "-or", B: "-violet" };              // comme TEAM_SKIN en partie
   var box = document.getElementById("versus-dialog"), stage = document.getElementById("versus-stage");
   var until = 0, clock = 0, closing = 0, opts = null, leaving = false;

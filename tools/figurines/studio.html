@@ -43,7 +43,7 @@ async function go() {
     for (const skin of ["", "or", "magenta", "violet"]) {
       a.setSkin(skin);
       a.play(a.clips.solo ? "solo" : "idle", { restart: true });
-      for (let i = 0; i < 30; i++) a.update(1 / 30, 0);
+      for (let i = 0; i < 30; i++) { if (a.eyes) a.eyes.blink = 9; a.update(1 / 30, 0); }      // jamais pris en plein clignement
       R.render(S, cam);
       const blob = await new Promise((r) => R.domElement.toBlob(r, "image/webp", 0.84));
       await fetch("/?n=" + id + (skin && "-" + skin), { method: "POST", body: blob });

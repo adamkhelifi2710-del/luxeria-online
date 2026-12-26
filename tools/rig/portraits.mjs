@@ -6,9 +6,9 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const FACES = ['abyss', 'ad', 'ark', 'betta', 'braut', 'calix', 'cazou', 'dicrum', 'fakie', 'guard', 'jay', 'koga', 'prince', 'ranium', 'rapido', 'scrab', 'se7en', 'vini', 'xixz'], N = 192, K = 3;   // ordre de draft.js
+const FACES = ['abyss', 'ad', 'ark', 'betta', 'braut', 'calix', 'cazou', 'dicrum', 'fakie', 'guard', 'jay', 'koga', 'moms', 'prince', 'ranium', 'rapido', 'scrab', 'se7en', 'vini', 'xixz'], N = 192, K = 3;   // ordre de draft.js
 const FRAME = { abyss: [0, .07, .31], ad: [0, .06, .215], braut: [0, .09, .25], cazou: [0, .04, .225], jay: [0, .10, .26], koga: [0, .06, .205], prince: [0, .05, .21], scrab: [0, .08, .235], vini: [0, .08, .225], xixz: [0, .01, .23],
-  ark: [0, .075, .215], betta: [0, .06, .17], calix: [0, .05, .20], dicrum: [0, .085, .17], fakie: [0, .07, .16], guard: [0, .05, .165], ranium: [0, .095, .195], rapido: [0, .055, .155], se7en: [0, .055, .13] };
+  ark: [0, .075, .215], betta: [0, .06, .17], calix: [0, .05, .20], dicrum: [0, .085, .17], fakie: [0, .07, .16], guard: [0, .05, .165], ranium: [0, .095, .195], rapido: [0, .055, .155], se7en: [0, .055, .13], moms: [0, .062, .162] };
 
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 640, height: 360 } });

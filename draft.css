@@ -68,7 +68,7 @@
 #draft-undo { grid-column: 3; justify-self: end; }
 
 /* ---- Visages ---- */
-.dr-face { display: block; flex: none; aspect-ratio: 1; background: url("portraits.png") 0 0 / 1900% 100% no-repeat; }  /* 19 visages : FACES (draft.js) */
+.dr-face { display: block; flex: none; aspect-ratio: 1; background: url("portraits.png") 0 0 / 2000% 100% no-repeat; }  /* 20 visages : FACES (draft.js) */
 .dr-face[data-skin="or"] { background-image: url("portraits-or.png"); }
 .dr-face[data-skin="violet"] { background-image: url("portraits-violet.png"); }
 .dr-face.letter, .dr-face.none { display: grid; place-items: center; background: none; font-weight: 700; line-height: 1; }

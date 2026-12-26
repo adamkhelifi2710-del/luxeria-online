@@ -237,7 +237,8 @@
     guard: "guard-rig.glb",
     ranium: "ranium-rig.glb",
     rapido: "rapido-rig.glb",
-    se7en: "se7en-rig.glb"
+    se7en: "se7en-rig.glb",
+    moms: "moms-rig.glb"
   };
 
   function ensureGLTFLoader(cb) {
