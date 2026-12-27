@@ -1,0 +1,59 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><title>Carton KOGA</title>
+<!-- 99 × 210 mm + 3 mm de fond perdu. Page 1 : recto, page 2 : verso. -->
+<style>
+@font-face{font-family:Luxeria;src:url(../../../fonts/luxeria-400.woff2);font-weight:400}
+@font-face{font-family:Luxeria;src:url(../../../fonts/luxeria-700.woff2);font-weight:700}
+@page{size:105mm 216mm;margin:0}
+*{box-sizing:border-box;margin:0}
+body{font-family:Luxeria,serif;font-weight:700;-webkit-print-color-adjust:exact}
+.p{position:relative;width:105mm;height:216mm;overflow:hidden;break-after:page;text-align:center}
+.p:last-child{break-after:auto}
+.p>*{position:absolute;left:0;right:0}
+.bg{inset:0;width:100%;height:100%}
+/* recto */
+.r{background:#1d5a2c;color:#ffe27a}
+.frame{inset:7.5mm!important;z-index:2;border:.7mm solid #ffd84f;border-radius:5mm}
+.logo{top:14mm;font-size:39pt;letter-spacing:.06em;line-height:1;color:#fff6cf}
+.koga{top:32mm;left:50%!important;right:auto!important;height:139mm;transform:translateX(-49%)}
+.fade{top:112mm;height:104mm;background:linear-gradient(#0d331800,#0d3318f2 42%,#0d3318)}
+.pv{top:134mm;font-size:75pt;line-height:1;white-space:nowrap;color:#ffd84f;-webkit-text-stroke:3.2mm #0d3318;paint-order:stroke fill}
+.hook{top:167mm;font-size:17.5pt;line-height:1.25;color:#fff6cf}
+.what{top:189mm;font-size:10.5pt;letter-spacing:.03em}
+/* verso */
+.v{color:#17431f;background:#1d5a2c}
+.card{inset:9mm!important;background:#fff3bf;border:1mm solid #ffd84f;border-radius:6mm}
+.a{top:24mm;font-size:16.5pt;line-height:1.2}
+.b{top:35mm;font-size:28pt;line-height:1.1}
+.qr{top:58mm;left:50%!important;right:auto!important;transform:translateX(-50%);width:54mm;height:54mm;background:#fff;border-radius:3mm;padding:4mm}
+.qr svg{display:block;width:100%;height:100%}
+.c{top:122mm;font-size:20pt;line-height:1.28}
+.d{top:151mm;font-size:12pt;line-height:1.4}
+.u{top:170mm;font:700 11pt/1 Arial,Liberation Sans,sans-serif}
+.e{top:187mm;font:400 6.2pt/1.45 Arial,Liberation Sans,sans-serif;padding:0 15mm}
+</style>
+<section class="p r">
+<svg class="bg" id="rind" viewBox="0 0 105 216"></svg>
+<div class="frame"></div><div class="logo">LUXERIA</div>
+<img class="koga" src="koga.webp" alt="KOGA">
+<div class="fade"></div><div class="pv">20 PV</div>
+<div class="hook">Fais-les tomber<br>avant ton adversaire.</div>
+<div class="what">Jeu de tactique, tour par tour</div>
+</section>
+<section class="p v">
+<svg class="bg" id="rind2" viewBox="0 0 105 216"></svg>
+<div class="card"></div>
+<div class="a">Ce billet ne vaut rien.</div><div class="b">La partie, si.</div>
+<div class="qr" id="qr"></div>
+<div class="c">Scanne. Bats l’IA.<br>Puis défie un ami.</div>
+<div class="d">Dans ton navigateur,<br>sans installation.</div>
+<div class="u" id="url"></div>
+<div class="e">Support publicitaire, sans valeur monétaire.<br>Ne pas jeter sur la voie publique. [Mentions imprimeur]</div>
+</section>
+<script>
+/* zébrures de pastèque : bandes irrégulières, toujours identiques */
+let n=7;const rnd=()=>(n=n*16807%2147483647)/2147483647;
+let s="";
+for(let x=-4;x<112;x+=13.2){const l=[],r=[];for(let y=-6;y<=222;y+=6){const c=x+Math.sin(y/23+x)*1.6;l.push([c-2.4-rnd()*2.7,y]);r.unshift([c+2.4+rnd()*2.7,y+3])}
+ const q=[...l,...r];let d="";q.forEach((p,i)=>{const m=q[(i+1)%q.length];d+=(i?"Q":"M"+p+"Q")+p+" "+[(p[0]+m[0])/2,(p[1]+m[1])/2]});s+=`<path d="${d}Z" fill="#0f3d1c"/>`}
+document.getElementById("rind").innerHTML=document.getElementById("rind2").innerHTML=s;
+</script></html>
