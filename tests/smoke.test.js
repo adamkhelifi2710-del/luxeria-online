@@ -353,6 +353,13 @@ test("chaque équipe possède ses propres listes (réserve, deck, titulaires)", 
   assert.deepEqual([reserve.A, reserve.B, reserve.C, reserve.D], [["ark"], [], [], []]);
 });
 
+test("icônes : chaque pierre taillée demandée existe, capacités de la V0.1 comprises", () => {
+  const html = read("index.html"), has = (n) => assert.ok(html.includes(`<symbol id="ic-${n}"`), `Icône absente : ${n}`);
+  [...html.matchAll(/href="#ic-([a-z-]+)"/g)].forEach((m) => has(m[1]));
+  ["koga", "jay", "braut", "scrab", "ad", "abyss", "cazou", "prince", "vini", "xixz", "swap", "undo", "end", "menu", "tactical", "close", "first", "top"].forEach(has);
+  assert.match(read("phone.css"), /\.phone \.gem, \.phone #hud \.ic\.gem \{ fill: none; stroke: none;/);
+});
+
 test("le personnage du chargement est léger et affiché dès l'ouverture", () => {
   assert.match(read("index.html"), /rel="preload" as="image" href="loading-runner\.png"/);
   assert.match(read("style.css"), /url\("loading-runner\.png"\)/);
