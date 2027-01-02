@@ -1487,6 +1487,18 @@ function askedGame(t, mode = "classic") {
 }
 const RESERVES = `state.reserve = Object.assign(teamMap([]), { A: [{ charId: "braut", hp: 11 }, { charId: "jay", hp: 9 }], B: [{ charId: "abyss", hp: 12 }, { charId: "cazou", hp: 10 }] });`;
 
+test("KOGA éliminé : la case de vide est un vrai choix, sous son vrai nom", async (t) => {
+  const g = askedGame(t);
+  g.run(`sc([["A", "koga", 6, 5, 2], ["A", "jay", 3, 5], ["B", "abyss", 7, 5]]); applyDamageToToken(tokenById("Akoga"), 4, tokenById("Babyss")); return 0;`);
+  await g.settle();
+  const o = g.run("return asks[0].o;");
+  assert.deepEqual(o.options.map((c) => [c.value, c.label]), [["block", "Case de vide"], ["heal", "Case soin"], ["fire", "Case en feu"], ["speed", "Case de vitesse"]]);
+  assert.ok(o.must && !o.cancel && o.options.every((c) => c.note), "Aucun bouton de refus qui poserait une case sans le dire.");
+  await g.answer("block");
+  assert.deepEqual(g.run("return [specialCellAt(6, 5).type, isPassable(6, 5)];"), ["block", false]);
+  ["app.js", "heroes3d.js", "data.js"].forEach((f) => assert.doesNotMatch(read(f), /"[^"\n]*\bcase vide\b[^"\n]*"/i, f + " : une case vide est une case sans rien."));
+});
+
 test("deux champions tombés sur le même coup sont remplacés l'un après l'autre", async (t) => {
   const g = askedGame(t);
   /* Reflet de VINI : les derniers champions des deux équipes tombent ensemble */

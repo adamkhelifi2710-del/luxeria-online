@@ -3080,14 +3080,16 @@ function isVoidCell(x, y) {
   return (GAME.map.voidCells || []).some(([vx, vy]) => vx === x && vy === y);
 }
 
+/* « case de vide », jamais « case vide » : une case vide, c'est une case où il n'y a rien. */
+const KOGA_TILES = {
+  block: { name: "case de vide", note: "Personne ne peut y passer" },
+  heal: { name: "case soin", note: "+1 PV quand on s'y arrête" },
+  fire: { name: "case en feu", note: "1 dégât quand on y passe" },
+  speed: { name: "case de vitesse", note: "Double le déplacement restant" }
+};
+
 function kogaDeathZone(x, y, player) {
-  const order = ["block", "heal", "fire", "speed"];
-  const labels = {
-    block: "case vide (impassable)",
-    heal: "case soin",
-    fire: "case en feu",
-    speed: "case de vitesse"
-  };
+  const order = Object.keys(KOGA_TILES);
   let type = "block";
   /* IA : l'ordinateur choisit tout seul la case laissée par KOGA (feu pour
      punir les adversaires proches, sinon obstacle). Aucune fenêtre bloquante. */
@@ -3106,10 +3108,10 @@ function kogaDeathZone(x, y, player) {
   deathTileDone = Promise.resolve().then(() => state.winner ? null : askChoicePrompt({
     title: "Dernière volonté de KOGA",
     text: "KOGA est éliminé : quelle case laisse-t-il à l'endroit de sa chute ?",
-    cancel: "Laisser une case vide",
+    must: true,
     team: player,
     auto: "block",
-    options: order.slice(1).map((t) => ({ label: labels[t].charAt(0).toUpperCase() + labels[t].slice(1), value: t, tile: t }))
+    options: order.map((t) => ({ label: KOGA_TILES[t].name.charAt(0).toUpperCase() + KOGA_TILES[t].name.slice(1), note: KOGA_TILES[t].note, value: t, tile: t }))
   })).then((pick) => {
     if (!pendingDeathTile) return;            /* partie relancée ou coup annulé entre-temps */
     pendingDeathTile = null;
@@ -3120,11 +3122,10 @@ function kogaDeathZone(x, y, player) {
 }
 
 function leaveKogaTile(x, y, type) {
-  const labels = { block: "case vide (impassable)", heal: "case soin", fire: "case en feu", speed: "case de vitesse" };
   /* la case choisie remplace ce qui s'y trouvait : autre KOGA, CALIX, pluie de feu ou terrain */
   state.specialCells = (state.specialCells || []).filter((c) => !(c.x === x && c.y === y));
   state.specialCells.push({ x, y, type, ownerId: null, over: true });
-  log(`KOGA laisse une ${labels[type]} sur sa case de mort (${x + 1}, ${y + 1}).`);
+  log(`KOGA laisse une ${KOGA_TILES[type].name} sur sa case de mort (${x + 1}, ${y + 1}).`);
   fxCell(x, y, type === "block" ? "earth" : type === "heal" ? "aura" : type === "speed" ? "gold" : "objective");
 }
 
@@ -3133,7 +3134,7 @@ function leaveKogaTile(x, y, type) {
 const CALIX_QUOTA = { block: 1, fire: 2, heal: 1, speed: 1 };
 
 const CALIX_TYPE_LABEL = {
-  block: "vide",
+  block: "de vide",
   fire: "en feu",
   heal: "soin",
   speed: "de vitesse"
