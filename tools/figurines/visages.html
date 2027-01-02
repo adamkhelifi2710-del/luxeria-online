@@ -1,0 +1,42 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Visages des couleurs de la boutique</title>
+<body style="background:#345;color:#fff;font:20px sans-serif">
+<p id="log">Préparation…</p>
+<!-- node tools/figurines/studio.mjs, puis /tools/figurines/visages.html?teinte=glace,jade,braise,ombre : fait figurines/visages-<teinte>.webp,
+     même planche que portraits-or.png (tools/rig/portraits.mjs), avec les seuls champions de la V0.1. -->
+<script src="/data.js"></script>
+<script src="/anim3d.js"></script>
+<script src="/heroes3d.js"></script>
+<script src="/render3d.js"></script>
+<script src="/world3d.js"></script>
+<script src="lumiere.js"></script>
+<script src="/three.min.js"></script>
+<script type="module" src="/vendor/boot.js"></script>
+<script>
+const say = (t) => { document.getElementById("log").textContent = t; };
+const FACES = ["abyss", "ad", "ark", "betta", "braut", "calix", "cazou", "dicrum", "fakie", "guard", "jay", "koga", "moms", "prince", "ranium", "rapido", "scrab", "se7en", "vini", "xixz"], N = 192;
+const FRAME = { abyss: [0, .07, .31], ad: [0, .06, .215], braut: [0, .09, .25], cazou: [0, .04, .225], jay: [0, .10, .26], koga: [0, .06, .205], prince: [0, .05, .21], scrab: [0, .08, .235], vini: [0, .08, .225], xixz: [0, .01, .23] };
+async function go(T) {
+  const teintes = new URLSearchParams(location.search).get("teinte").split(","), R = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  R.setSize(N * 3, N * 3, false); R.outputEncoding = T.sRGBEncoding; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.12; R.setClearColor(0, 0);
+  const load = new window.__GLTFLoader(); load.setMeshoptDecoder(window.__MeshoptDecoder);
+  const sheets = teintes.map(() => Object.assign(document.createElement("canvas"), { width: N * FACES.length, height: N }));
+  for (const id of Object.keys(FRAME)) {
+    say(id);
+    const g = await load.loadAsync("/models/" + id + "-rig.glb"), [x, y, h] = FRAME[id], s = new T.Scene();
+    s.add(new T.HemisphereLight(0xb9d2ff, 0x3a3346, 1));
+    for (const [c, p, at] of [[0xfff2dd, 1.8, [3, 5, 7]], [0x7fb2ff, .55, [-6, 4, -4]]]) { const l = new T.DirectionalLight(c, p); l.position.set(...at); s.add(l); }
+    const a = LuxAnim.create(T, g.scene, id, ""); a.t = 0; a.update(0, 0); a.root.rotation.y = -.22; s.add(a.root); s.updateMatrixWorld(true);
+    const v = new T.Vector3(); a.bones.head.getWorldPosition(v); v.x += x; v.y += y;
+    const D = 6, cam = new T.PerspectiveCamera(2 * Math.atan(h / D) * 180 / Math.PI, 1, .1, 30); cam.position.set(v.x, v.y + .35, v.z + D); cam.lookAt(v);
+    teintes.forEach((t, i) => {
+      a.setSkin(t); R.render(s, cam);
+      const c = sheets[i].getContext("2d"); c.imageSmoothingQuality = "high"; c.drawImage(R.domElement, FACES.indexOf(id) * N, 0, N, N);
+    });
+  }
+  for (let i = 0; i < teintes.length; i++) await fetch("/?n=visages-" + teintes[i], { method: "POST", body: await new Promise((r) => sheets[i].toBlob(r, "image/webp", 0.86)) });
+  say("FINI");
+}
+LuxStudio.pret(go, say);
+</script>

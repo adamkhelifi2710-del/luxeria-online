@@ -64,6 +64,7 @@
         <button type="button" class="menu-dot" data-menu="2"><svg class="m-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500l6.500 3v5c0 4.500-2.700 7.400-6.500 9-3.800-1.600-6.500-4.500-6.500-9v-5zM9 11h.01M15 11h.01M9.500 15c1.500 1.200 3.500 1.200 5 0"/></svg><span>Champions</span></button>
         <button type="button" class="menu-dot" data-menu="0"><svg class="m-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2.500 6 2.500 6-2.500v14.500L15 20.500 9 18l-6 2.500zM9 3.500V18M15 6v14.500"/></svg><span>Terrains</span></button>
         <button type="button" class="menu-dot" id="home-story"><svg class="m-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.500C9.500 4.800 6.500 4.500 3.500 5v13.500c3-.5 6-.2 8.500 1.500 2.500-1.700 5.500-2 8.500-1.500V5c-3-.5-6-.2-8.500 1.500zM12 6.500V20"/></svg><span>Histoire</span></button>
+        <button type="button" class="menu-dot" data-menu="3"><svg class="m-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500L5.500 4h13L20 9.500M4 9.500a2.670 2.670 0 005.330 0 2.670 2.670 0 005.340 0 2.670 2.670 0 005.330 0M5.500 12v8h13v-8M9.500 20v-5h5v5"/></svg><span>Boutique</span></button>
       </nav>
 
       <!-- Accueil : bannière au milieu, commandes à gauche -->
@@ -123,6 +124,19 @@
           </article>
         </div>
         <div class="monde-voile" id="monde-voile" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      </section>
+      <!-- Boutique : les rayons, puis un article en grand (shop.js) -->
+      <section class="shop" id="panel-shop" data-panel="3" aria-label="Boutique">
+        <div class="shop-top">
+          <button type="button" id="shop-back" hidden>← Boutique</button>
+          <div class="shop-tabs" id="shop-tabs" role="group" aria-label="Rayons"></div>
+          <p class="shop-purse" id="shop-purse"></p>
+        </div>
+        <div class="shop-list" id="shop-list"></div>
+        <div class="shop-view" id="shop-view" hidden>
+          <div class="shop-stage" id="shop-stage"></div>
+          <div class="shop-sheet" id="shop-sheet"></div>
+        </div>
       </section>
       <!-- Champions : fiche, carrousel (le héros 3D est derrière, .menu-stage), deck -->
       <section class="showcase" id="panel-champions" data-panel="2" aria-label="Champions">
@@ -212,6 +226,25 @@
       <path d="M11 24l12 10 11-20 11 20 12-10-5 27H16z" fill="#ffd65c"/><path d="M34 14l11 20 12-10-5 27H34z" fill="#eda927"/><path d="M15 49h38l-1 8H16z" fill="#fff0b0"/><path d="M34 49h19l-1 8H34z" fill="#ffd65c"/>
       <circle cx="11" cy="22" r="3.500" fill="#fff0b0"/><circle cx="34" cy="12" r="4" fill="#fff0b0"/><circle cx="57" cy="22" r="3.500" fill="#fff0b0"/>
       <path d="M34 31l6 8-6 8-6-8z" fill="#64e1ee"/><path d="M34 31l6 8-6 8z" fill="#2597c4"/><path d="M21 40l2.500 3-2.500 3-2.500-3zM47 40l2.500 3-2.500 3-2.500-3z" fill="#9b55ff"/>
+    </symbol>
+    <!-- Photos de la boutique -->
+    <symbol id="avatar-lune" viewBox="0 0 68 68">
+      <rect width="68" height="68" fill="#1b2266"/><path d="M0 68V50l14-9 12 8 15-13 13 10 14-7v29z" fill="#121746"/>
+      <circle cx="35" cy="29" r="22" fill="#8fa4ff" opacity=".22"/>
+      <path d="M43 9.500A20 20 0 1052 37 16.500 16.500 0 0143 9.500z" fill="#fff3c4"/><path d="M19 20A20 20 0 0052 37 23 23 0 0119 20z" fill="#f0cc6e"/>
+      <path d="M50 12l1.600 4.400L56 18l-4.400 1.600L50 24l-1.600-4.400L44 18l4.400-1.600zM12 8l1 2.800 2.800 1-2.800 1L12 15.600l-1-2.800-2.800-1 2.800-1zM58 29l.9 2.400 2.400.9-2.400.9L58 35.600l-.9-2.400-2.400-.9 2.400-.9z" fill="#fff"/>
+    </symbol>
+    <symbol id="avatar-duel" viewBox="0 0 68 68">
+      <rect width="68" height="68" fill="#7c1f2e"/><path d="M34 34L68 0v68zM34 34L0 68V0z" fill="#98293a"/>
+      <g id="duel-lame"><path d="M10 7l9 2.500L46 41l-5 5L12.500 16z" fill="#f4f8ff"/><path d="M10 7l33.500 36.500L41 46 12.500 16z" fill="#a9bdd6"/><path d="M49.500 34.500l4 4-15 15-4-4z" fill="#f0bf62"/><path d="M47 46l11 11-4 4-11-11z" fill="#4a2410"/><path d="M58 55l5 5-4 4-5-5z" fill="#f0bf62"/></g>
+      <use href="#duel-lame" transform="matrix(-1 0 0 1 68 0)"/>
+      <path d="M34 24l6 7-6 7-6-7z" fill="#ffe08a"/><path d="M34 24l6 7-6 7z" fill="#e29a1c"/>
+    </symbol>
+    <symbol id="avatar-oracle" viewBox="0 0 68 68">
+      <rect width="68" height="68" fill="#0c4a4f"/><path d="M34 34L22 0h24zM34 34L22 68h24zM34 34L0 22v24zM34 34l34-12v24z" fill="#14686c"/>
+      <path d="M5 34C14 19 24 14 34 14s20 5 29 20C54 49 44 54 34 54S14 49 5 34z" fill="#f0bf62"/><path d="M10 34c7-11 15-15 24-15s17 4 24 15c-7 11-15 15-24 15s-17-4-24-15z" fill="#f4fffb"/>
+      <circle cx="34" cy="34" r="13" fill="#20a79a"/><path d="M34 21a13 13 0 010 26z" fill="#158078"/><path d="M34 24l5 10-5 10-5-10z" fill="#062b30"/><circle cx="29.500" cy="29" r="3" fill="#fff"/>
+      <path d="M34 3l2 5-2 4-2-4zM15 9l4 4-1 4-4-3zM53 9l-4 4 1 4 4-3z" fill="#ffe08a"/>
     </symbol>
     <symbol id="avatar-magie" viewBox="0 0 68 68">
       <rect width="68" height="68" fill="#b87a14"/>
@@ -736,6 +769,7 @@
   <script src="recit.js?v=1"></script>
   <script src="story.js?v=1"></script>
   <script src="banner.js?v=1"></script>
+  <script src="shop.js?v=1"></script>
   <script src="phone.js?v=1"></script>
   <script src="record.js?v=1"></script>
   <script src="options.js?v=1"></script>

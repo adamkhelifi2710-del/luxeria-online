@@ -24,11 +24,13 @@
 .bn-f3 { animation-duration: 0.55s; }
 .bn-star { transform-box: fill-box; transform-origin: center; animation: bn-star 2.4s steps(6) infinite alternate; }
 .bn-star.late { animation-delay: -1.2s; }
+.bn-flash { animation: bn-flash 1.8s steps(6) infinite alternate; }
 .bn-shine { animation: bn-shine 4s steps(12) infinite; }
 @keyframes bn-fire { from { transform: scale(0.97, 0.94); } to { transform: scale(1.03, 1.06); } }
 @keyframes bn-star { from { opacity: 0.25; transform: scale(0.6); } to { opacity: 1; } }
+@keyframes bn-flash { from { opacity: 0.4; } to { opacity: 1; } }
 @keyframes bn-shine { 0%, 70% { transform: translate(-6px, -6px); opacity: 0; } 78% { opacity: 0.5; } 100% { transform: translate(44px, 44px); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .bn-f1, .bn-f2, .bn-f3, .bn-star, .bn-shine { animation: none; } .bn-shine { display: none; } }
+@media (prefers-reduced-motion: reduce) { .bn-f1, .bn-f2, .bn-f3, .bn-star, .bn-flash, .bn-shine { animation: none; } .bn-shine { display: none; } }
 
 /* ---- Accueil ---- */
 

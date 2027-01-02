@@ -4,7 +4,8 @@
    Photo, cadre, fond et titre, réunis dans un seul dessin montré partout : menu,
    profil, salon en ligne et avant-match. Affichage seulement. Les listes admises
    sont dans app.js (PROFILE_*) et server/rooms.js ; ce qui se gagne vient de
-   LuxStory (chapitres, histoires finies) et de guidePhotoWon().
+   LuxStory (chapitres, histoires finies) et de guidePhotoWon() ; ce qui
+   s'achète, de LuxShop (shop.js).
    ========================================================================= */
 (function () {
   "use strict";
@@ -13,6 +14,8 @@
   var story = function () { return window.LuxStory ? { ends: LuxStory.wins(), chapters: LuxStory.chapters() } : { ends: 0, chapters: 0 }; };
   var side = function (id) { return !!window.LuxStory && LuxStory.photoWon(id); };
   var free = function () { return true; };
+  function sold(kind, id) { return function () { return !!window.LuxShop && LuxShop.owns(kind, id); }; }
+  var SHOP = "En vente dans la boutique";
 
   /* Tout ce qui se choisit : nom affiché, condition, et comment le gagner. */
   var CHOICES = {
@@ -21,19 +24,35 @@
       guide: { name: "Guide", won: guidePhotoWon, how: "Termine « Apprendre à jouer »" },
       artiste: { name: "Artiste", won: function () { return side("artiste"); }, how: "Finis l'histoire avec les Artistes" },
       bestial: { name: "Bestial", won: function () { return side("bestial"); }, how: "Finis l'histoire avec les Bestiaux" },
-      or: { name: "Couronne d'or", won: function () { return story().ends >= 2; }, how: "Finis l'histoire deux fois" }
+      or: { name: "Couronne d'or", won: function () { return story().ends >= 2; }, how: "Finis l'histoire deux fois" },
+      lune: { name: "Lune", won: sold("avatar", "lune"), how: SHOP },
+      duel: { name: "Duel", won: sold("avatar", "duel"), how: SHOP },
+      oracle: { name: "Oracle", won: sold("avatar", "oracle"), how: SHOP }
     } },
     frame: { name: "Cadre", list: {
       aucun: { name: "Pas de cadre", won: free },
       feuille: { name: "Feuilles", won: function () { return story().chapters >= 1; }, how: "Finis le chapitre 1 de l'histoire" },
       feu: { name: "Feu", won: function () { return story().chapters >= 2; }, how: "Finis le chapitre 2 de l'histoire" },
-      or: { name: "Or royal", won: function () { return story().chapters >= 3; }, how: "Finis le chapitre 3 de l'histoire" }
+      or: { name: "Or royal", won: function () { return story().chapters >= 3; }, how: "Finis le chapitre 3 de l'histoire" },
+      arene: { name: "Arène", won: sold("frame", "arene"), how: SHOP },
+      vallee: { name: "Vallée", won: sold("frame", "vallee"), how: SHOP },
+      glace: { name: "Glace", won: sold("frame", "glace"), how: SHOP },
+      foudre: { name: "Foudre", won: sold("frame", "foudre"), how: SHOP }
     } },
-    back: { name: "Fond", list: { cristal: { name: "Grotte de cristal", won: free }, royaume: { name: "Crépuscule royal", won: free } } },
+    back: { name: "Fond", list: {
+      cristal: { name: "Grotte de cristal", won: free }, royaume: { name: "Crépuscule royal", won: free },
+      arene: { name: "Arène de nuit", won: sold("back", "arene"), how: SHOP },
+      vallee: { name: "Matin de la Vallée", won: sold("back", "vallee"), how: SHOP },
+      glace: { name: "Aurore de glace", won: sold("back", "glace"), how: SHOP },
+      foudre: { name: "Ciel d'orage", won: sold("back", "foudre"), how: SHOP }
+    } },
     title: { name: "Titre", list: {
       aucun: { name: "Pas de titre", won: free },
       merci: { name: "Merci !", won: function () { return story().ends >= 1; }, how: "Finis l'histoire une fois" },
-      facile: { name: "Trop facile !", won: function () { return story().ends >= 2; }, how: "Finis l'histoire deux fois" }
+      facile: { name: "Trop facile !", won: function () { return story().ends >= 2; }, how: "Finis l'histoire deux fois" },
+      stratege: { name: "Stratège", won: sold("title", "stratege"), how: SHOP },
+      sanspeur: { name: "Sans peur", won: sold("title", "sanspeur"), how: SHOP },
+      legende: { name: "Légende", won: sold("title", "legende"), how: SHOP }
     } }
   };
 
@@ -89,6 +108,90 @@
       '<path d="M22 72h24l-5 7-7 4-7-4z" fill="url(#bn-g-or)" stroke="#5f3506" stroke-width="1"/><path d="M34 71l5 4.500-5 5.500-5-5.500z" fill="#9b55ff" stroke="#fff" stroke-width=".7"/><path class="bn-shine" d="M-7 24L24-7h9L-7 33z" fill="#fff" opacity=".45"/>';
   }
 
+  /* ---- cadres de la boutique ---- */
+
+  function ice() {
+    var shard = function (x, y, r, s, i) {
+      return at(x, y, r, s, "M-4 3L-4.600-6 0-16 4.600-6 4 3z", ["#8fdcf5", "#b9ecfb", "#6cc6ea"][i % 3]) + at(x, y, r, s, "M0 3V-16L4.600-6 4 3z", "#3f9fcf", ' opacity=".55"') + at(x, y, r, s, "M-2.600-6L0-13V-4z", "#fff", ' opacity=".8"');
+    };
+    /* en bas, des glaçons ; ailleurs, des cristaux qui poussent */
+    return around(6, 2, function (i, x, y, r, s) { return shard(x, y, r + (s === 2 ? 0 : (i % 3 - 1) * 16), (s === 2 ? 0.62 : 0.55) + (i * 5 % 4) * (s === 2 ? 0.14 : 0.1), i); }) +
+      '<path d="M-3-3h74v74H-3z" fill="none" stroke="#1c6d97" stroke-width="6"/><path d="M-3-3h74v74H-3z" fill="none" stroke="#c9f3ff" stroke-width="3"/><path d="M0 0h68v68H0z" fill="none" stroke="#fff" stroke-width="1" opacity=".8"/>' +
+      [[-3, -3, -45], [71, -3, 45], [71, 71, 135], [-3, 71, 225]].map(function (c, i) { return shard(c[0], c[1], c[2] - 28, 0.75, i) + shard(c[0], c[1], c[2] + 28, 0.75, i + 1) + shard(c[0], c[1], c[2], 1.05, i + 2); }).join("") +
+      '<g fill="#fff"><path class="bn-star" d="M-11 20l1.300 3.700L-6 25l-3.700 1.300L-11 30l-1.300-3.700L-16 25l3.700-1.300z"/><path class="bn-star late" d="M79 40l1.300 3.700L84 45l-3.700 1.300L79 50l-1.300-3.700L74 45l3.700-1.300z"/></g>';
+  }
+
+  function thunder() {
+    var side = "M-6-5L8-8 6-3 22-7 20-2 38-7 35-2 52-7 50-3 74-6", turns = ["", "rotate(90 34 34)", "rotate(180 34 34)", "rotate(270 34 34)"];
+    var all = function (color, width, cls, more) { return '<g class="' + cls + '" fill="none" stroke="' + color + '" stroke-width="' + width + '" stroke-linejoin="round"' + (more || "") + ">" + turns.map(function (t) { return '<path d="' + side + '"' + (t ? ' transform="' + t + '"' : "") + "/>"; }).join("") + "</g>"; };
+    return '<path d="M-5-5h78v78H-5z" fill="none" stroke="#1a1650" stroke-width="9"/><path d="M-9-9h86v86H-9zM0 0h68v68H0z" fill="none" stroke="#5a4fd0" stroke-width="1.200"/>' +
+      all("#6f8bff", 4.5, "bn-flash") + all("#fff3a8", 1.8, "bn-bolt") +
+      [[-7, -7, -38], [75, -7, 38], [75, 75, 142], [-7, 75, 218]].map(function (c) { return at(c[0], c[1], c[2], 1.05, "M2-15L-6 1H-1L-3 12 6-4H1z", "#ffd83d", ' stroke="#6b3d08" stroke-width=".8"') + at(c[0], c[1], c[2], 1.05, "M2-15L-6 1H-3.500z", "#fff8d0"); }).join("");
+  }
+
+  function coliseum() {
+    var stones = around(4, 4, function (i, x, y, r) { return at(x, y, r, 1, "M-9.200-4.500L-8-6H8L9.200-4.500V5H-9.200z", ["#8f84a8", "#a79cbd", "#7d7296"][i % 3], ' stroke="#2c2340" stroke-width="1"') + at(x, y, r, 1, "M-8-5H8L7-3H-7z", "#d6cde6", ' opacity=".7"'); });
+    var spear = [[-4, -4, -45], [72, -4, 45], [72, 72, 135], [-4, 72, 225]].map(function (c) {
+      return at(c[0], c[1], c[2], 1, "M-2 6V-5L-5-7 0-19 5-7 2-5V6z", "#c9853a", ' stroke="#4a2410" stroke-width="1"') + at(c[0], c[1], c[2], 1, "M0-17V4H1.400V-5.500L4-7.200z", "#ffd79a") + '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="4.400" fill="#c9853a" stroke="#4a2410" stroke-width="1"/><circle cx="' + c[0] + '" cy="' + c[1] + '" r="1.900" fill="#c07aff"/>';
+    }).join("");
+    return stones + '<path d="M0 0h68v68H0z" fill="none" stroke="#c9853a" stroke-width="2"/>' + spear +
+      '<path d="M22-13h24v9c0 8-6 12-12 15-6-3-12-7-12-15z" fill="#7a2fc0" stroke="#4a2410" stroke-width="1.200"/><path d="M22-13h24v9c0 8-6 12-12 15-6-3-12-7-12-15z" fill="none" stroke="#f0bf62" stroke-width="2.200"/><path d="M34-9l4 6.500L34 5l-4-7.500z" fill="#e9c8ff"/><path d="M34-9l4 6.500L34 5z" fill="#b56dff"/>';
+  }
+
+  function meadow() {
+    var ear = "M0 3C-4 0-3.500-5 0-9 3.500-5 4 0 0 3z";
+    var flower = function (x, y, s, petal, heart) {
+      var html = "";
+      for (var i = 0; i < 6; i++) html += at(x, y, i * 60, s, "M0 0C-4-3-3.600-9 0-10 3.600-9 4-3 0 0z", petal);
+      return html + '<circle cx="' + x + '" cy="' + y + '" r="' + 2.8 * s + '" fill="' + heart + '"/>';
+    };
+    return '<path d="M-3-3h74v74H-3z" fill="none" stroke="#6b7d1f" stroke-width="4"/><path d="M-3-3h74v74H-3z" fill="none" stroke="#b9c94a" stroke-width="1.400"/>' +
+      around(9, 3, function (i, x, y, r) { return at(x, y, r + 62, 0.82, ear, ["#f0bf43", "#ffdc78", "#d9982a"][i % 3], ' stroke="#8a5a14" stroke-width=".6"') + at(x, y, r + 118, 0.62, ear, "#7fa52e"); }) +
+      flower(-4, -4, 1.15, "#fff", "#ffc93c") + flower(72, 72, 1.15, "#fff", "#ffc93c") + flower(72, -4, 1.1, "#ff7f8f", "#ffe9a6") + flower(-4, 72, 1.1, "#7fb6ff", "#fff3c4") +
+      flower(9, -6, 0.62, "#ffb04a", "#7a3b0a") + flower(59, 74, 0.62, "#ffb04a", "#7a3b0a") + flower(-6, 58, 0.58, "#ff9fd0", "#fff") + flower(74, 10, 0.58, "#b99cff", "#fff");
+  }
+
+  /* ---- fonds de la boutique : le côté gauche reste calme, le nom y est écrit ---- */
+
+  function nightArena() {
+    var arches = "", x, i;
+    for (i = 0; i < 9; i++) { x = 176 + i * 25; arches += '<path d="M' + x + " 78V58c0-9 15-9 15 0v20zM" + (x + 2) + " 44V34c0-7 11-7 11 0v10z\"/>"; }
+    return '<path d="M0 0h400v104H0z" fill="url(#bn-g-arene)"/><path d="M334 6a12 12 0 109 17 14 14 0 01-9-17z" fill="#f6e6ff"/>' +
+      '<g fill="#fff"><path class="bn-star" d="M210 9l1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/><path class="bn-star late" d="M276 7l1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/><circle cx="246" cy="12" r="1"/><circle cx="366" cy="12" r="1.100"/><circle cx="160" cy="16" r="1"/></g>' +
+      '<path d="M150 104V40l12-4V28h216l10 7V22h12v82z" fill="#4b2f74"/><path d="M162 28h216v5H162zM150 48h250v4H150z" fill="#8a63b8"/><g fill="#1c0f38">' + arches + "</g>" +
+      '<g fill="#ffb54a" opacity=".9"><path d="M205 78V66c0-5 9-5 9 0v12zM280 78V66c0-5 9-5 9 0v12zM355 78V66c0-5 9-5 9 0v12z"/></g>' +
+      '<g fill="#c0348a"><path d="M194 30h12v22l-6-5-6 5zM294 30h12v22l-6-5-6 5z"/></g><g fill="#f0bf62"><path d="M200 34l3 4-3 4-3-4zM300 34l3 4-3 4-3-4z"/></g>' +
+      '<path d="M0 104V88l90-6 120-4h190v26z" fill="#2a1749"/><path d="M150 84h250v3H150z" fill="#c9853a" opacity=".7"/>';
+  }
+
+  function morning() {
+    var blooms = "", i;
+    for (i = 0; i < 16; i++) blooms += '<circle cx="' + (150 + i * 16 + i * 7 % 9) + '" cy="' + (90 + i * 5 % 11) + '" r="' + (1.6 + i % 3 * 0.5) + '" fill="' + ["#fff", "#ff8fa0", "#ffd24a", "#b9a0ff"][i % 4] + '"/>';
+    return '<path d="M0 0h400v104H0z" fill="url(#bn-g-matin)"/><circle cx="262" cy="42" r="40" fill="#fff6c9" opacity=".4"/><circle cx="262" cy="42" r="19" fill="#fffbe2"/>' +
+      '<g fill="#fff" opacity=".8"><path d="M176 24c4-8 16-8 19-1 7-3 13 1 13 6h-40c0-4 4-6 8-5zM318 16c3-6 12-6 15-1 6-2 11 1 11 5h-34c0-3 4-5 8-4z"/></g>' +
+      '<path d="M120 104l60-46 44 24 50-34 52 30 40-22 34 20v28z" fill="#6fb8a0"/><path d="M0 104V82c60-14 120-10 180-2s150-18 220-10v34z" fill="#58a04a"/><path d="M0 104V94c80-10 160 2 230-4s120-10 170-6v20z" fill="#3c8238"/>' +
+      '<path d="M337 78l4-34h12l4 34z" fill="#fff4dc"/><path d="M347 44h6l4 34h-10z" fill="#e2c69a"/><path d="M339 45l8-10 8 10z" fill="#c8473c"/><path d="M344 78v-9c0-4 6-4 6 0v9z" fill="#7a4a20"/>' +
+      '<g fill="#fffdf4" stroke="#8a5a24" stroke-width=".8"><path d="M346 43L328 30l4-5 15 16zM348 43l13-18 5 4-16 15zM348 45l18 13-4 5-15-16zM346 45l-13 18-5-4 16-15z"/></g><circle cx="347" cy="44" r="2.200" fill="#8a5a24"/>' +
+      '<g fill="#2f6b3a"><path d="M222 82l7-20 7 20zM236 84l5-14 5 14zM294 78l6-17 6 17z"/></g>' + blooms;
+  }
+
+  function aurora() {
+    return '<path d="M0 0h400v104H0z" fill="url(#bn-g-polaire)"/>' +
+      '<g class="bn-flash" fill="none" stroke-linecap="round"><path d="M130 44c40-34 70 14 120-12s90-20 150 2" stroke="#5dffc0" stroke-width="13" opacity=".3"/><path d="M130 44c40-34 70 14 120-12s90-20 150 2" stroke="#b8ffe4" stroke-width="3" opacity=".75"/></g><path d="M170 28c40-20 80 18 120-4s70-16 110-8" fill="none" stroke="#a98bff" stroke-width="10" opacity=".35" stroke-linecap="round"/>' +
+      '<g fill="#fff"><circle cx="190" cy="10" r="1"/><circle cx="236" cy="8" r="1.200"/><circle cx="300" cy="9" r="1"/><circle cx="352" cy="12" r="1.200"/><circle cx="150" cy="18" r=".9"/></g>' +
+      '<path d="M160 104l44-46 26 24 36-42 34 38 28-26 34 32 20-16 18 14v22z" fill="#2f78a8"/><path d="M204 58l26 24-16 2-8-8-12 9zM266 40l34 38-20-4-10-10-16 12zM328 52l34 32-22-4-8-8-14 6z" fill="#eafaff"/>' +
+      '<path d="M0 104V90l70-4 90 6 90-8 80 6 70-6v20z" fill="#dff5ff"/><path d="M0 104v-6l120-4 130 5 150-7v12z" fill="#a8dcf2"/>' +
+      '<path d="M352 92l7-26 7 26zM364 94l5-18 6 18zM224 92l5-17 5 17z" fill="#8fe2fb"/><path d="M359 66l7 26h-7zM369 76l6 18h-6zM229 75l5 17h-5z" fill="#3f9fcf"/>';
+  }
+
+  function storm() {
+    return '<path d="M0 0h400v104H0z" fill="url(#bn-g-orage)"/><ellipse cx="300" cy="46" rx="90" ry="50" fill="#8f9bff" opacity=".22"/>' +
+      '<path d="M120 0h280v22c-10 10-26 9-34 2-8 12-30 12-38 2-10 12-34 11-42 0-10 10-30 9-38-1-10 9-28 8-34-1-12 7-28 5-34-3-14 8-46 6-60-21z" fill="#2b2f66"/><path d="M180 0h220v10c-12 8-24 6-32 0-10 9-28 8-36 0-10 9-30 8-38 0-12 8-28 7-36 0-10 7-26 6-34 0-14 6-32 4-44-10z" fill="#474d94"/>' +
+      '<path d="M308 20L288 54h13l-12 36 32-44h-14l16-26z" fill="#ffe45c"/><path d="M308 20L288 54h6l19-34z" fill="#fffbe0"/><path class="bn-star late" d="M232 22l-9 18h7l-8 22 20-28h-8l8-12zM372 20l-8 16h6l-6 18 17-24h-7l7-10z" fill="#b9c2ff"/>' +
+      '<g stroke="#aab4ff" stroke-width="1" opacity=".45"><path d="M170 30l-6 16M196 40l-6 16M214 62l-6 16M254 42l-6 16M268 66l-6 16M336 50l-6 16M350 70l-6 16M390 44l-6 16M240 76l-4 12"/></g>' +
+      '<path d="M0 104V86l100-4 60 6 50-16 40 12 40-10 50 12 60-14v32z" fill="#14163c"/><path d="M0 104V96l140-4 120 4 140-6v14z" fill="#0a0b24"/>';
+  }
+
   function crystals() {
     /* un cristal : deux faces, une lumière, une ombre */
     var one = function (x, y, w, h, r, a, b, c) {
@@ -115,14 +218,18 @@
   }
 
   function stop(at, color, alpha) { return '<stop offset="' + at + '" stop-color="' + color + '"' + (alpha === undefined ? "" : ' stop-opacity="' + alpha + '"') + "/>"; }
+  function sky(id, top, middle, low) { return '<linearGradient id="bn-g-' + id + '" x1="0" y1="0" x2=".25" y2="1">' + stop(0, top) + stop(0.55, middle) + stop(1, low) + "</linearGradient>"; }
   function symbol(id, box, art) { return '<symbol id="' + id + '" viewBox="' + box + '" preserveAspectRatio="xMaxYMid slice">' + art + "</symbol>"; }
   var FRAME_BOX = "-20 -20 108 108";
   document.body.insertAdjacentHTML("beforeend", '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>' +
     '<linearGradient id="bn-g-or" x1="0" y1="0" x2="1" y2="1">' + stop(0, "#fff0b0") + stop(0.3, "#e9ac35") + stop(0.55, "#ffe28c") + stop(0.8, "#b87414") + stop(1, "#f6cc62") + "</linearGradient>" +
     '<linearGradient id="bn-g-nuit" x1="0" y1="0" x2="1" y2=".3">' + stop(0, "#0a2c48") + stop(0.55, "#12517a") + stop(1, "#1c86b4") + "</linearGradient>" +
     '<radialGradient id="bn-g-lueur" cx=".84" cy=".6" r=".5">' + stop(0, "#7df3ff", 0.75) + stop(1, "#7df3ff", 0) + "</radialGradient>" +
-    '<linearGradient id="bn-g-soir" x1="0" y1="0" x2="1" y2=".25">' + stop(0, "#22104d") + stop(0.45, "#5c2380") + stop(0.75, "#c04f78") + stop(1, "#f59a4c") + "</linearGradient></defs>" +
+    '<linearGradient id="bn-g-soir" x1="0" y1="0" x2="1" y2=".25">' + stop(0, "#22104d") + stop(0.45, "#5c2380") + stop(0.75, "#c04f78") + stop(1, "#f59a4c") + "</linearGradient>" +
+    sky("arene", "#1a0d3c", "#45207c", "#8f3f9c") + sky("matin", "#1f6f9c", "#6fc0d8", "#ffe2a0") + sky("polaire", "#06142e", "#0d3a66", "#2f86a8") + sky("orage", "#0d0f2c", "#282c68", "#5a5fb0") + "</defs>" +
     symbol("bn-back-cristal", "0 0 400 104", crystals()) + symbol("bn-back-royaume", "0 0 400 104", kingdom()) +
+    symbol("bn-back-arene", "0 0 400 104", nightArena()) + symbol("bn-back-vallee", "0 0 400 104", morning()) + symbol("bn-back-glace", "0 0 400 104", aurora()) + symbol("bn-back-foudre", "0 0 400 104", storm()) +
+    symbol("bn-frame-arene", FRAME_BOX, coliseum()) + symbol("bn-frame-vallee", FRAME_BOX, meadow()) + symbol("bn-frame-glace", FRAME_BOX, ice()) + symbol("bn-frame-foudre", FRAME_BOX, thunder()) +
     symbol("bn-frame-feuille", FRAME_BOX, leaves()) + symbol("bn-frame-feu", FRAME_BOX, fire()) + symbol("bn-frame-or", FRAME_BOX, gold()) + "</svg>");
 
   /* ---------------- bannière ---------------- */

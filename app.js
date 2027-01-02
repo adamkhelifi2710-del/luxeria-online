@@ -9152,12 +9152,12 @@ function openGameModes(open) {
   if (open) list.querySelector('[aria-checked="true"]').focus({ preventScroll: true });
 }
 
-/* Navigation entre les 3 menus */
+/* Navigation entre les menus de la barre (l'Histoire s'ouvre à part) */
 var currentMenu = 1;
-const MENU_ORDER = [1, 2, 0];                  // de haut en bas dans la barre : Accueil, Champions, Terrains
+const MENU_ORDER = [1, 2, 0, 3];               // de haut en bas dans la barre : Accueil, Champions, Terrains, Boutique
 function setHomeMenu(idx) {
   openGameModes(false);
-  const next = Math.max(0, Math.min(2, idx));
+  const next = Math.max(0, Math.min(3, idx));
   const from = currentMenu;
   currentMenu = next;
   const center = document.getElementById("home-center");
@@ -9174,6 +9174,7 @@ function setHomeMenu(idx) {
   if (right) right.classList.toggle("active", next === 2);
   if (window.LuxShowcase) { if (next === 2) LuxShowcase.enter(); else LuxShowcase.close(); }
   if (window.LuxTerrains) { if (next === 0) LuxTerrains.enter(); else LuxTerrains.close(); }
+  if (window.LuxShop) { if (next === 3) LuxShop.enter(); else LuxShop.close(); }
   document.querySelectorAll(".menu-dot[data-menu]").forEach((d) => {
     const on = parseInt(d.getAttribute("data-menu"), 10) === next;
     d.classList.toggle("active", on);
@@ -9193,10 +9194,10 @@ var CHAMPION_ROLE_COLORS = {
 /* Profil du joueur, propre à chaque appareil : pseudo et bannière. Mêmes listes dans
    server/rooms.js ; dessins, noms et conditions pour les gagner dans banner.js. */
 const PROFILE_KEY = "luxeriaProfile";
-const PROFILE_AVATARS = ["bleu", "techno", "magie", "guide", "artiste", "bestial", "or"];
-const PROFILE_FRAMES = ["aucun", "feuille", "feu", "or"];
-const PROFILE_BACKS = ["cristal", "royaume"];
-const PROFILE_TITLES = ["aucun", "merci", "facile"];
+const PROFILE_AVATARS = ["bleu", "techno", "magie", "guide", "artiste", "bestial", "or", "lune", "duel", "oracle"];
+const PROFILE_FRAMES = ["aucun", "feuille", "feu", "or", "arene", "vallee", "glace", "foudre"];
+const PROFILE_BACKS = ["cristal", "royaume", "arene", "vallee", "glace", "foudre"];
+const PROFILE_TITLES = ["aucun", "merci", "facile", "stratege", "sanspeur", "legende"];
 const PROFILE_DEFAULT = { name: "Nox" };
 function cleanProfile(p) {
   const name = String((p && p.name) || "").replace(/\s+/g, " ").trim().slice(0, 14).trim();
@@ -9365,9 +9366,10 @@ function initHomeMenu() {
     if (home.classList.contains("booting")) { e.stopPropagation(); return; }   // chargement en cours
     const above = document.querySelector("#game-settings-screen.open");
     const inMode = e.target && e.target.closest && e.target.closest("[data-game-mode]");
-    /* menus Terrains et Champions : ils gardent les touches qui leur servent */
+    /* menus Terrains, Champions et Boutique : ils gardent les touches qui leur servent */
     if (!above && window.LuxTerrains && LuxTerrains.key(e)) { e.preventDefault(); e.stopPropagation(); return; }
     if (!above && window.LuxShowcase && LuxShowcase.key(e)) { e.preventDefault(); e.stopPropagation(); return; }
+    if (!above && window.LuxShop && LuxShop.key(e)) { e.preventDefault(); e.stopPropagation(); return; }
     if (e.key === "Escape") {
       openGameModes(false);
       if (settingsScreen) settingsScreen.classList.remove("open");

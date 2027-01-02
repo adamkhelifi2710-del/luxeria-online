@@ -13,7 +13,7 @@
 
   var KEY = "luxeriaMenuHero", DEFAULT = "braut", SKIN_KEY = "luxeriaMenuSkin";
   /* Couleurs proposées par le bouton du menu Champions, dans l'ordre des appuis. */
-  var COLORS = ["", "or", "magenta"], COLOR_NAMES = { "": "origine", or: "or", magenta: "magenta" };
+  var COLORS = ["", "or", "magenta"], COLOR_NAMES = { "": "origine", or: "or", magenta: "magenta", glace: "glace", jade: "jade", braise: "braise", ombre: "ombre" };
   /* Taille du cadre en pixels de menu-bg.webp : mêmes valeurs dans menu.css.
      TILT : plongée de la caméra, presque nulle dans un monde, celle du podium peint sinon. */
   var FRAME_H = 900, FEET = 90, PX = 372, FOV = 18, TILT = 0.032, TILT_PLAT = 0.185;
@@ -268,7 +268,7 @@
     renderSheet();
   }
 
-  /* Couleur consultée : origine (""), "or" ou "magenta". Sur le
+  /* Couleur consultée : origine (""), "or", "magenta" ou une couleur de la boutique. Sur le
      champion préféré, le choix vaut aussi pour l'accueil. */
   function setSkin(value) {
     view.skin = window.LuxAnim.skins.indexOf(value) >= 0 ? value : "";
@@ -712,7 +712,7 @@
     perform: perform,
     resize: resize,
     wake: function () { clearTimeout(nap); if (nap) requestAnimationFrame(frame); nap = 0; },
-    colors: COLORS,
+    get colors() { return COLORS.concat(window.LuxShop ? LuxShop.colors() : []); },      // les gratuites, puis les achetées
     colorNames: COLOR_NAMES,
     get favourite() { return fav; },
     get viewed() { return view; },

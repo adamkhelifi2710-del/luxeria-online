@@ -20,7 +20,7 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 const file = (name) => path.join(ROOT, name);
 
 test("les sources JavaScript principales sont syntaxiquement valides", () => {
-  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "vie3d.js", "world3d.js", "render3d.js", "vfx3d.js", "board3d.js", "camera3d.js", "plans3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "creations.js", "prepa.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "visite.js", "recit.js", "story.js", "banner.js", "phone.js", "record.js", "options.js", "sound.js", "device.js", "server.js"].forEach((source) => {
+  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "vie3d.js", "world3d.js", "render3d.js", "vfx3d.js", "board3d.js", "camera3d.js", "plans3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "creations.js", "prepa.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "visite.js", "recit.js", "story.js", "banner.js", "shop.js", "phone.js", "record.js", "options.js", "sound.js", "device.js", "server.js"].forEach((source) => {
     const result = spawnSync(process.execPath, ["--check", file(source)], { encoding: "utf8" });
     assert.equal(result.status, 0, `${source} ne passe pas node --check:\n${result.stderr}`);
   });
@@ -78,7 +78,7 @@ test("le catalogue et les cartes officielles conservent leurs contrats", () => {
 test("le point d'entrée conserve l'ordre de chargement et les interfaces critiques", () => {
   const html = read("index.html");
   const position = (needle) => html.indexOf(`src="${needle}`);
-  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "vie3d.js", "world3d.js", "render3d.js", "vfx3d.js", "board3d.js", "camera3d.js", "plans3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "creations.js", "prepa.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "visite.js", "recit.js", "story.js", "banner.js", "phone.js", "record.js", "options.js", "sound.js"];
+  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "vie3d.js", "world3d.js", "render3d.js", "vfx3d.js", "board3d.js", "camera3d.js", "plans3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "creations.js", "prepa.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "visite.js", "recit.js", "story.js", "banner.js", "shop.js", "phone.js", "record.js", "options.js", "sound.js"];
   scripts.forEach((script) => assert.ok(position(script) >= 0, `Script manquant : ${script}`));
   for (let index = 1; index < scripts.length; index += 1) {
     assert.ok(position(scripts[index - 1]) < position(scripts[index]), "Ordre des scripts modifié : la logique dépend de cet ordre.");
@@ -212,7 +212,7 @@ test("versus : aucun camp ne peut couvrir le bouton « Prêt » de l'autre", () 
 test("accueil : barre des menus, choix du mode et bouton JOUER", () => {
   const html = read("index.html"), app = read("app.js");
   const bar = html.match(/<nav class="home-tabs"[\s\S]*?<\/nav>/)[0];
-  assert.deepEqual([...bar.matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1]), ["Accueil", "Champions", "Terrains", "Histoire"]);
+  assert.deepEqual([...bar.matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1]), ["Accueil", "Champions", "Terrains", "Histoire", "Boutique"]);
   /* Réglages : en tête de la barre, avec son nom, sur toutes les pages */
   assert.match(html, /id="game-settings-open" class="home-gear">[^\n]*<span>Réglages<\/span><\/button>\s*<nav class="home-tabs"/);
   assert.ok(!/\.home-gear[^{}]*\{[^}]*display: none/.test(read("phone.css")), "Réglages reste visible sur toutes les pages.");
@@ -224,6 +224,26 @@ test("accueil : barre des menus, choix du mode et bouton JOUER", () => {
   /* plus rien ne cherche les éléments retirés de l'accueil */
   const all = fs.readdirSync(file(".")).filter((f) => /\.(js|css|html)$/.test(f) && !/three/.test(f)).map(read).join("\n");
   ["hero-change", "home-hero", "menu-arrow", "home-mode-", "home-stats-panel", "nav-menu-btn"].forEach((old) => assert.ok(!all.includes(old), `Reste de l'ancien accueil : ${old}`));
+});
+
+test("boutique : chaque article a un nom, un prix, un dessin, et rien ne donne de cristaux", () => {
+  const src = read("shop.js"), art = read("banner.js"), shelves = vm.runInNewContext("(" + src.match(/var SHELVES = (\[[\s\S]*?\n {2}\]);/)[1] + ")");
+  const list = (name) => JSON.parse(read("app.js").match(new RegExp("PROFILE_" + name + " = (\\[[^\\]]+\\])"))[1]);
+  const lists = { frame: list("FRAMES"), back: list("BACKS"), avatar: list("AVATARS"), title: list("TITLES") };
+  assert.deepEqual(Array.from(shelves, (s) => s.kind), ["color", "frame", "back", "avatar", "title"]);
+  shelves.forEach((s) => s.items.forEach((it) => {
+    assert.ok(it.price > 0 && Number.isInteger(it.price) && it.text, `Article incomplet : ${s.kind} ${it.id}`);
+    if (s.kind !== "color") { assert.ok(lists[s.kind].includes(it.id)); assert.ok(art.includes(`${it.id}: { name:`) && art.includes(`won: sold("${s.kind}", "${it.id}")`), `Article sans serrure : ${s.kind} ${it.id}`); return; }
+    assert.match(read("anim3d.js"), new RegExp("\\n {4}" + it.id + ": \\{\\n {6}tone:"));
+    assert.ok(fs.existsSync(file(`figurines/visages-${it.id}.webp`)), `Visages absents : ${it.id}`);
+    JSON.parse(src.match(/var HEROES = (\[.*?\]);/)[1]).forEach((id) => assert.ok(fs.existsSync(file(`figurines/${id}-${it.id}.webp`)), `Figurine absente : ${id} ${it.id}`));
+  }));
+  /* tout ce qui se vend dans la bannière est dans un rayon */
+  [...art.matchAll(/won: sold\("(\w+)", "(\w+)"\)/g)].forEach((m) => assert.ok(shelves.find((s) => s.kind === m[1]).items.some((it) => it.id === m[2]), `Jamais en vente : ${m[1]} ${m[2]}`));
+  /* décision de l'auteur : aucun cristal ne se gagne pour l'instant */
+  assert.ok(!/crystals \+=/.test(src));
+  const others = fs.readdirSync(file(".")).filter((f) => /\.(js|html)$/.test(f) && f !== "shop.js").map(read).join("\n");
+  assert.ok(!others.includes("luxeriaShop"), "La bourse n'est tenue que par shop.js.");
 });
 
 test("en partie, un seul bouton de sortie : quitter, avec confirmation", () => {

@@ -10,10 +10,10 @@ const TEAMS = ["A", "B", "C", "D"];
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 /* Pseudo et bannière affichés dans le salon et avant le combat : jamais relayés sans contrôle. */
-const PROFILE_AVATARS = ["bleu", "techno", "magie", "guide", "artiste", "bestial", "or"];
-const PROFILE_FRAMES = ["aucun", "feuille", "feu", "or"];
-const PROFILE_BACKS = ["cristal", "royaume"];
-const PROFILE_TITLES = ["aucun", "merci", "facile"];
+const PROFILE_AVATARS = ["bleu", "techno", "magie", "guide", "artiste", "bestial", "or", "lune", "duel", "oracle"];
+const PROFILE_FRAMES = ["aucun", "feuille", "feu", "or", "arene", "vallee", "glace", "foudre"];
+const PROFILE_BACKS = ["cristal", "royaume", "arene", "vallee", "glace", "foudre"];
+const PROFILE_TITLES = ["aucun", "merci", "facile", "stratege", "sanspeur", "legende"];
 function cleanProfile(p) {
   if (!p || typeof p !== "object" || typeof p.name !== "string") return null;
   const name = p.name.slice(0, 60).replace(/[\p{C}\s]+/gu, " ").trim().slice(0, 14).trim();

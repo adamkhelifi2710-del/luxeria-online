@@ -24,9 +24,9 @@
     }, []);
   }
   function figure(id, skin) { return "figurines/" + id + (skin ? "-" + skin : "") + ".webp"; }
-  /* visage dans portraits*.png (origine, or, magenta) */
+  /* visage dans portraits*.png (origine, or, magenta) ou figurines/visages-*.webp (boutique) */
   function face(node, id, skin) {
-    node.style.backgroundImage = 'url("portraits' + (skin ? "-" + skin : "") + '.png")';
+    node.style.backgroundImage = 'url("' + (skin && skin !== "or" && skin !== "magenta" ? "figurines/visages-" + skin + ".webp" : "portraits" + (skin ? "-" + skin : "") + ".png") + '")';
     node.style.backgroundSize = FACES.length * 100 + "% 100%";
     node.style.backgroundPosition = FACES.indexOf(id) / (FACES.length - 1) * 100 + "% 0";
   }
@@ -178,7 +178,11 @@
     if (!loop) { lastT = 0; loop = requestAnimationFrame(frame); }
   }
 
-  function enter() { show(open ? LuxMenu.viewed.id : heroes().some(function (c) { return c.id === LuxMenu.favourite.id; }) ? LuxMenu.favourite.id : heroes()[0].id); }
+  /* la boutique demande à voir une couleur achetée : la page s'ouvrira sur ce champion */
+  var asked = "";
+  function paint(id, skin) { skins[id] = skin; asked = id; }
+
+  function enter() { var id = asked; asked = ""; show(id ? id : open ? LuxMenu.viewed.id : heroes().some(function (c) { return c.id === LuxMenu.favourite.id; }) ? LuxMenu.favourite.id : heroes()[0].id); }
 
   function close() {
     if (!open) return;
@@ -212,6 +216,8 @@
       });
       return b;
     }));
+    var on = host.querySelector('[aria-pressed="true"]');
+    if (on) host.scrollTop = on.offsetTop - host.clientHeight / 2 + on.offsetHeight / 2;      // couleurs achetées : la colonne défile
     el("stage-standin").src = figure(id, now);
   }
 
@@ -309,7 +315,7 @@
     });
   }
 
-  window.LuxShowcase = { face: face, enter: enter, close: close, key: key, show: show, side: side, step: step, filter: filter, strip: strip, fit: fit, get open() { return open; } };
+  window.LuxShowcase = { paint: paint, face: face, enter: enter, close: close, key: key, show: show, side: side, step: step, filter: filter, strip: strip, fit: fit, get open() { return open; } };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire);
   else wire();

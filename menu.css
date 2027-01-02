@@ -65,9 +65,9 @@
 .home-layout.gaucher { --bar-r: 0px; --bar-l: var(--bar); }
 .m-ic { flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
-/* ---- Barre des menus : Réglages, puis Accueil, Champions, Terrains, Histoire ----
+/* ---- Barre des menus : Réglages, puis Accueil, Champions, Terrains, Histoire, Boutique ----
    Une pastille glisse sur l'onglet choisi : le bord qui mène part le premier,
-   l'autre le rattrape. --at : place de l'onglet, de haut en bas (0 à 3). */
+   l'autre le rattrape. --at : place de l'onglet, de haut en bas (0 à 4). */
 .home-tabs {
   --at: 0;
   --top: calc(150 * var(--u));
@@ -87,13 +87,14 @@
 }
 .home-layout[data-menu-at="2"] .home-tabs { --at: 1; }
 .home-layout[data-menu-at="0"] .home-tabs { --at: 2; }
+.home-layout[data-menu-at="3"] .home-tabs { --at: 4; }
 .home-tabs::before {
   content: "";
   position: absolute;
   left: 0;
   right: 0;
-  top: calc(var(--top) + (100% - var(--top) - var(--low)) * var(--at) / 4);
-  bottom: calc(var(--low) + (100% - var(--top) - var(--low)) * (3 - var(--at)) / 4);
+  top: calc(var(--top) + (100% - var(--top) - var(--low)) * var(--at) / 5);
+  bottom: calc(var(--low) + (100% - var(--top) - var(--low)) * (4 - var(--at)) / 5);
   background:
     linear-gradient(var(--gold), var(--gold)) 0 0 / max(3px, calc(6 * var(--u))) 100% no-repeat,
     linear-gradient(90deg, rgba(63, 169, 207, 0.85), rgba(31, 109, 147, 0.35));
@@ -549,8 +550,8 @@
   .home-tabs::before, .home-layout.gaucher .home-tabs::before {
     top: 0;
     bottom: 0;
-    left: calc(100% * var(--at) / 4);
-    right: calc(100% * (3 - var(--at)) / 4);
+    left: calc(100% * var(--at) / 5);
+    right: calc(100% * (4 - var(--at)) / 5);
     background: linear-gradient(var(--gold), var(--gold)) 50% 0 / 60px 3px no-repeat, radial-gradient(ellipse 70% 100% at 50% 0, rgba(106, 221, 235, 0.32), transparent 74%);
     transition: left 0.3s var(--soft), right 0.3s var(--soft);
   }

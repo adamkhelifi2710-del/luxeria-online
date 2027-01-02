@@ -21,6 +21,8 @@ Ouvrir `http://localhost:3000` dans un navigateur Chromium récent. Les tests au
 7. Plateau : sélectionner, se déplacer, attaquer, utiliser une capacité ; passer par les vues tactique, proche, « Ses yeux » et dessus, puis revenir.
 8. En ligne : dans deux profils de navigateur distincts, créer/rejoindre un salon Objectif ; vérifier A/B, la composition, le draft ou l'aléatoire, le placement, une action distante et le départ d'un joueur. Chaque joueur voit le pseudo et la photo des autres dans le salon, puis les pseudos pendant la partie (tour, colonnes, victoire). Pour le mode Quad, répéter avec quatre profils ou compléter les places par IA.
 
+9. Boutique : ouvrir les cinq rayons et un article de chacun ; sans cristaux, le bouton dit ce qui manque. Avec `localStorage.luxeriaShop = '{"crystals":1200,"owned":[]}'` puis un rechargement : acheter une couleur (« Voir en 3D » l'ouvre dans Champions), un cadre et un titre, les porter, et les retrouver sur la bannière de l'accueil. Échap revient aux rayons, puis à l'accueil. À refaire en 568×320 et en mode gaucher.
+
 ## Anomalies corrigées, à ne pas revoir
 
 - Contre l'IA, « Annuler » juste après son tour rend la main au joueur ; après une capacité et des clics ratés, un seul « Annuler » rend tout.

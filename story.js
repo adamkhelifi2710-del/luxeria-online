@@ -94,6 +94,7 @@
   /* Recrues de fin de chapitre 1 et 3. Au chapitre 2 : les deux champions de la classe manquante. */
   var RECRUITS = { art: { 2: ["xixz", "ad"], 8: ["cazou", "scrab"] }, bete: { 2: ["cazou", "scrab"], 8: ["xixz", "ad"] } };
   var TITLES = [{ id: "merci", name: "Merci !", need: 1 }, { id: "facile", name: "Trop facile !", need: 2 }];
+  var SOLD = [{ id: "stratege", name: "Stratège" }, { id: "sanspeur", name: "Sans peur" }, { id: "legende", name: "Légende" }];      // boutique (shop.js)
 
   /* ---------- progression ---------- */
 
@@ -120,7 +121,7 @@
   function keep(p) { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) {} badge(); }
   function wins(p) { return p.done.art + p.done.bete; }
   function titles() { var n = wins(load()); return TITLES.filter(function (t) { return n >= t.need; }); }
-  function title() { var id = load().title; return titles().filter(function (t) { return t.id === id; })[0] || null; }
+  function title() { var id = load().title; return titles().concat(SOLD.filter(function (t) { return !!window.LuxShop && LuxShop.owns("title", t.id); })).filter(function (t) { return t.id === id; })[0] || null; }
   function setTitle(id) { var p = load(); p.title = id; keep(p); }
   function photoWon(photo) { var p = load(); return photo === "artiste" ? p.done.art > 0 : photo === "bestial" ? p.done.bete > 0 : true; }
   /* Chapitres finis au moins une fois, avec l'équipe la plus avancée : les cadres de la bannière. */

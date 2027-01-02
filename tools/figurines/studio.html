@@ -15,8 +15,8 @@
 const say = (t) => { document.getElementById("log").textContent = t; };
 async function go(T) {
   const Q = new URLSearchParams(location.search), only = Q.get("id"), teintes = Q.get("teinte");      // ?teinte=vert,bleu : ces couleurs seulement
-  const { R, S, cam, champion } = LuxStudio(T, 560);   // ?id=prince : lui seul
-  for (const id of GAME.characters.map((c) => c.id).filter((c) => LuxAnim.has(c) && (!only || c === only))) {
+  const { R, S, cam, champion } = LuxStudio(T, 560);   // ?id=prince,braut : eux seuls
+  for (const id of GAME.characters.map((c) => c.id).filter((c) => LuxAnim.has(c) && (!only || only.split(",").includes(c)))) {
     say(id);
     const a = await champion(id); S.add(a.root);
     for (const skin of teintes ? teintes.split(",") : ["", "or", "magenta", "violet", "vert", "bleu"]) {
