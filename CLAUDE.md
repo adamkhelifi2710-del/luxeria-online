@@ -41,6 +41,7 @@ Le déploiement Render est décrit par `render.yaml` : `npm install`, puis `npm 
 | `app.js` | Moteur des règles, état, cartes, IA, client des parties en ligne, sauvegarde locale et statistiques. |
 | `board3d.js` | Plateau : cases, murs, effets de terrain et objectifs, posés dans le monde de `world3d.js`. Visuel seulement, aucun état lu. |
 | `world3d.js` · `mondes/` · `tools/mondes/` | `LuxWorld` : les quatre mondes et le Sanctuaire (accueil), leur ciel, leur brume, ce qui bouge. Géométrie et lumière fabriquées en Python (`tools/mondes/<nom>.py`), en deux finesses (`<nom>.glb`, `<nom>-leger.glb`). |
+| `tools/mondes/carte*` | La carte du monde de Luxeria, d'après le dessin de l'utilisateur : onze lieux à explorer de près. Pas encore dans le jeu. `python carte.py <dossier>/carte.glb` (`--vite` : brouillon), puis `MONDES=<dossier> node carte.mjs <photos> [lieux]`. Une couleur donnée en nombre passe par `lin()`. |
 | `render3d.js` | `LuxRender` : image HDR, halo, occlusion, profondeur de champ, étalonnage, ombres douces ; profils `ultra`, `eleve`, `equilibre`, `performance`, `mobile`. |
 | `vfx3d.js` · `tools/vfx/` | `LuxFx` : bibliothèque d'effets (calques, gerbes, traînées, verre, ondes) et langage de chaque élément. |
 | `sound.js` · `audio/` · `tools/son/` | `LuxSound` : musiques, ambiances, bruitages, volumes. Rien n'en dépend. |

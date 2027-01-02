@@ -354,7 +354,5 @@
     }));
     return { scene: s, camera: cam };
   }
-  /* Formes et couleurs prêtées à la maquette du monde complet (luxeria.js). */
-  const kit = (T_) => { T = T_; return { lin, mix, step, hash, fbm, noise, mat, glow, put, box, cyl, cone, blob, toLine, foret, royaume }; };
-  window.Continent = { build, clouds, kit };
+  window.Continent = { build, clouds };
 })();
