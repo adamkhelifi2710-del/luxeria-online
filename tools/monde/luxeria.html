@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Maquette du monde de Luxeria</title>
+<body style="margin:0;background:#123a5c">
+<script src="/three.min.js"></script>
+<script src="/tools/monde/continent.js"></script>
+<script src="/tools/monde/luxeria.js"></script>
+<script>
+/* ?k=0.5 : essai rapide. Photo de 2560 × 1440, calculée à k fois cette taille. */
+const k = Number(new URLSearchParams(location.search).get("k")) || 1.5, R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+R.outputEncoding = THREE.sRGBEncoding; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.05; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+const W = Luxeria.build(THREE); R.setSize(2560 * k, 1440 * k, false); R.render(W.scene, W.camera);
+R.domElement.style.width = "100%"; document.body.appendChild(R.domElement); window.fini = true;
+</script>
