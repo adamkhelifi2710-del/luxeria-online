@@ -20,7 +20,7 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 const file = (name) => path.join(ROOT, name);
 
 test("les sources JavaScript principales sont syntaxiquement valides", () => {
-  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "vie3d.js", "world3d.js", "render3d.js", "vfx3d.js", "board3d.js", "camera3d.js", "plans3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "creations.js", "prepa.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "recit.js", "story.js", "banner.js", "phone.js", "record.js", "options.js", "sound.js", "device.js", "server.js"].forEach((source) => {
+  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "vie3d.js", "world3d.js", "render3d.js", "vfx3d.js", "board3d.js", "camera3d.js", "plans3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "creations.js", "prepa.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "visite.js", "recit.js", "story.js", "banner.js", "phone.js", "record.js", "options.js", "sound.js", "device.js", "server.js"].forEach((source) => {
     const result = spawnSync(process.execPath, ["--check", file(source)], { encoding: "utf8" });
     assert.equal(result.status, 0, `${source} ne passe pas node --check:\n${result.stderr}`);
   });
@@ -78,7 +78,7 @@ test("le catalogue et les cartes officielles conservent leurs contrats", () => {
 test("le point d'entrée conserve l'ordre de chargement et les interfaces critiques", () => {
   const html = read("index.html");
   const position = (needle) => html.indexOf(`src="${needle}`);
-  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "vie3d.js", "world3d.js", "render3d.js", "vfx3d.js", "board3d.js", "camera3d.js", "plans3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "creations.js", "prepa.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "recit.js", "story.js", "banner.js", "phone.js", "record.js", "options.js", "sound.js"];
+  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "vie3d.js", "world3d.js", "render3d.js", "vfx3d.js", "board3d.js", "camera3d.js", "plans3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "creations.js", "prepa.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "visite.js", "recit.js", "story.js", "banner.js", "phone.js", "record.js", "options.js", "sound.js"];
   scripts.forEach((script) => assert.ok(position(script) >= 0, `Script manquant : ${script}`));
   for (let index = 1; index < scripts.length; index += 1) {
     assert.ok(position(scripts[index - 1]) < position(scripts[index]), "Ordre des scripts modifié : la logique dépend de cet ordre.");
@@ -684,6 +684,32 @@ test("Apprendre à jouer : une seule partie avec SCRAB, sans toucher à la parti
   assert.ok(html.includes('id="tuto-goal"') && /première façon de gagner[^\n]*ask: true/.test(tuto) && /La deuxième : détruire[^\n]*ask: true, cell/.test(tuto), "Les deux façons de gagner sont montrées avant le 3 contre 3, puis restent affichées.");
   assert.match(tuto, /function advise\(\)[\s\S]*act: "end"/, "Le guide dit quand finir son tour.");
   assert.match(app, /luxeriaTuto[^;]*done >= 6/, "La photo du guide se gagne avec la partie guidée.");
+});
+
+test("nouveau joueur : didacticiel obligatoire, puis Pat présente le menu", () => {
+  const tuto = read("tuto.js"), visite = read("visite.js"), html = read("index.html"), css = read("phone.css");
+  const neuf = (p, c, etat, histoire) => {
+    const box = { p, garde: null };
+    const code = tuto.match(/\(function \(\) \{\n    var p = progress\(\), c = loadCareer\(\)[\s\S]*?\n  \}\)\(\);/)[0];
+    vm.runInNewContext(code, { COUNT: 6, state: etat, localStorage: { getItem: () => histoire }, progress: () => p, loadCareer: () => c, keep: (v) => { box.garde = v.must; } });
+    return box.garde;
+  };
+  const rien = { played: 0, open: null };
+  assert.equal(neuf({ done: 0 }, rien, {}, null), true, "Première ouverture : obligatoire.");
+  assert.equal(neuf({ done: 6 }, rien, {}, null), false);
+  assert.equal(neuf({ done: 0 }, { played: 2, open: null }, {}, null), false, "Il a déjà joué : rien ne change pour lui.");
+  assert.equal(neuf({ done: 0 }, rien, { session: {} }, null), false);
+  assert.equal(neuf({ done: 0 }, rien, {}, "{}"), false);
+  assert.equal(neuf({ done: 3, must: true }, { played: 5, open: null }, {}, null), null, "Décidé une seule fois.");
+  assert.match(tuto, /getElementById\("tuto-quit"\)\.hidden = owed\(\)/);
+  assert.match(tuto, /"cancel", function \(e\) \{ if \(owed\(\)\) e\.preventDefault/);
+  assert.match(tuto, /console\.error\(e\); keep\(\{ must: false \}\); leave\(\)/, "Une panne du didacticiel ne doit enfermer personne.");
+  assert.ok(html.includes('id="visite-dialog"'));
+  assert.match(css, /#visite-dialog::backdrop \{[^}]*backdrop-filter: none/, "Ce que Pat montre doit rester net.");
+  /* tout ce que Pat éclaire existe dans la page ou dans le code qui la dessine */
+  const pages = html + ["showcase.js", "terrains.js", "draft.js", "app.js"].map(read).join("\n");
+  [...visite.slice(visite.indexOf("var TOUR"), visite.indexOf("function online()")).matchAll(/["' ]([#.])([a-z][\w-]+)/g)].forEach((m) => assert.ok(pages.includes(m[2]), "Introuvable : " + m[1] + m[2]));
+  assert.equal((visite.match(/\{ menu: \d/g) || []).length, 7);
 });
 
 test("IA : deux niveaux, et le Confirmé suit les conseils par champion", (t) => {

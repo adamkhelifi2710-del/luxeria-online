@@ -17,10 +17,19 @@
   /* ---------- progression ---------- */
 
   function progress() {
-    try { var p = JSON.parse(localStorage.getItem(KEY)) || {}; return { seen: !!p.seen, done: Math.max(0, Math.min(COUNT, p.done | 0)) }; }
-    catch (e) { return { seen: false, done: 0 }; }
+    try { var p = JSON.parse(localStorage.getItem(KEY)) || {}; return { seen: !!p.seen, done: Math.max(0, Math.min(COUNT, p.done | 0)), must: p.must, tour: !!p.tour, vus: Array.isArray(p.vus) ? p.vus : [] }; }
+    catch (e) { return { seen: false, done: 0, vus: [] }; }
   }
   function keep(p) { try { localStorage.setItem(KEY, JSON.stringify(Object.assign(progress(), p))); } catch (e) {} entries(); }
+  /* Obligatoire pour un nouveau joueur (demande de l'utilisateur) : ni « Plus tard » ni « Quitter » tant que la partie
+     guidée n'est pas gagnée. Décidé une fois, à la première ouverture ; qui a déjà joué sur cet appareil n'est jamais retenu. */
+  (function () {
+    var p = progress(), c = loadCareer(), story = null;
+    if (typeof p.must === "boolean") return;
+    try { story = localStorage.getItem("luxeriaStory"); } catch (e) {}
+    keep({ must: p.done < COUNT && !c.played && !c.open && !state.session && !story });
+  })();
+  function owed() { var p = progress(); return p.must === true && p.done < COUNT; }
   /* Le bouton est à l'accueil jusqu'à la partie gagnée, puis dans les Réglages. */
   function entries() {
     var won = progress().done >= COUNT;
@@ -183,7 +192,7 @@
     draw();
   }
   function advance() {
-    if (guide.hidden && !dialog.open) { clearInterval(beat); beat = 0; gesture = "calme"; frame = 0; wish = null; return; }
+    if (guide.hidden && !dialog.open && !(window.LuxVisite && LuxVisite.isOpen)) { clearInterval(beat); beat = 0; gesture = "calme"; frame = 0; wish = null; return; }
     if (STILL.matches) { if (wish) { gesture = wish.move; wish = null; frame = gesture === "calme" ? 0 : 12; draw(); } return; }
     frame++;
     if (gesture === "calme") {
@@ -442,8 +451,9 @@
     stopTurnTimer();
     lesson = n; step = 0;
     setAiTeams(["B"]);
-    try { LESSONS[n].set(); } catch (e) { console.error(e); leave(); return; }   // jamais bloqué sur l'écran de titre
+    try { LESSONS[n].set(); } catch (e) { console.error(e); keep({ must: false }); leave(); return; }   // jamais bloqué sur l'écran de titre
     document.body.classList.add("tuto-on");
+    document.getElementById("tuto-quit").hidden = owed();
     chapter(n);
     document.querySelector('[data-tab="board"]').click();
     LuxView.set("tactical");
@@ -574,9 +584,10 @@
     var f = body.querySelector("[autofocus]"); if (f) f.focus();
   }
   function hello() {
-    page("hello", PAT + '<div class="tuto-talk"><h2 id="tuto-title">Pat</h2><p>Bienvenue ! Je m\'appelle Pat. Je vais t\'apprendre à jouer, pas à pas.</p>' +
-      '<div class="tuto-buttons"><button type="button" class="tuto-gold" data-tuto="begin" autofocus>C\'est parti</button><button type="button" data-tuto="close">Plus tard</button></div></div>');
+    page("hello", PAT + '<div class="tuto-talk"><h2 id="tuto-title">Pat</h2><p>Bienvenue ! Je m\'appelle Pat. ' + (owed() ? "Avant ta première partie, je t'apprends à jouer. Ça prend deux minutes." : "Je vais t'apprendre à jouer, pas à pas.") + '</p>' +
+      '<div class="tuto-buttons"><button type="button" class="tuto-gold" data-tuto="begin" autofocus>C\'est parti</button>' + later() + '</div></div>');
   }
+  function later() { return owed() ? "" : '<button type="button" data-tuto="close">Plus tard</button>'; }
   /* Une seule suite : première fois, elle démarre ; interrompue, elle reprend où elle en était.
      Gagnée, elle peut se refaire en entier. */
   function enter() {
@@ -588,7 +599,7 @@
   }
   function resume(done) {
     page("hello", PAT + '<div class="tuto-talk"><h2 id="tuto-title">Pat</h2><p>La partie t\'attend là où tu l\'as laissée. On continue ?</p>' +
-      '<div class="tuto-buttons"><button type="button" class="tuto-gold" data-tuto="resume" autofocus>Reprendre</button><button type="button" data-tuto="begin">Recommencer</button><button type="button" data-tuto="close">Plus tard</button></div></div>');
+      '<div class="tuto-buttons"><button type="button" class="tuto-gold" data-tuto="resume" autofocus>Reprendre</button><button type="button" data-tuto="begin">Recommencer</button>' + later() + '</div></div>');
   }
   function again() {
     page("hello", PAT + '<div class="tuto-talk"><h2 id="tuto-title">Pat</h2><p>Tu sais déjà jouer. On refait la partie ensemble ?</p>' +
@@ -600,6 +611,8 @@
       '<div class="tuto-buttons"><button type="button" class="tuto-gold" data-tuto="photo" autofocus>Utiliser cette photo</button><button type="button" data-tuto="play">Plus tard</button></div>');
   }
   function play() {
+    /* nouveau joueur : Pat lui présente d'abord le menu (visite.js) */
+    if (window.LuxVisite && !progress().tour) { dialog.close(); LuxVisite.tour(); return; }
     page("play", PAT + '<div class="tuto-talk"><h2 id="tuto-title">Pat</h2><p>Tu connais les bases. Prêt pour une vraie partie ?</p>' +
       '<div class="tuto-buttons"><button type="button" class="tuto-gold" data-tuto="ai" autofocus>Jouer contre l\'IA</button><button type="button" data-tuto="close">Menu principal</button></div></div>');
   }
@@ -615,6 +628,7 @@
     else dialog.close();
   });
   dialog.addEventListener("keydown", function (e) { e.stopPropagation(); });
+  dialog.addEventListener("cancel", function (e) { if (owed()) e.preventDefault(); });      // fermée quand même, elle se rouvre (offer)
   dialog.addEventListener("close", function () { keep({ seen: true }); });
 
   document.getElementById("tuto-next").addEventListener("click", function () {
@@ -628,14 +642,16 @@
   document.getElementById("settings-learn-open").addEventListener("click", enter);
   entries();
 
-  /* Première visite : proposé une seule fois, jamais par-dessus une invitation ou une partie. */
-  (function offer() {
-    if (progress().seen || loadCareer().played > 0) return;
-    var home = document.getElementById("home-screen");
-    if (home.classList.contains("booting") || document.querySelector("dialog[open]") || document.hidden) { setTimeout(offer, 400); return; }
-    if (!isOnHome() || onlineMode || /[?&#](salon|room|code|join)=/i.test(location.href)) return;
-    hello();
-  })();
+  /* Nouveau joueur : le didacticiel s'ouvre tout seul à l'accueil, et revient tant qu'il n'est pas gagné. Invité par un
+     ami ou en pleine partie en ligne, il rejoint d'abord la partie : le didacticiel l'attend à son retour au menu. */
+  var invited = /[?&#](salon|room|code|join)=/i.test(location.href), loaded = Date.now();
+  var offer = setInterval(function () {
+    if (!owed()) { clearInterval(offer); return; }
+    if (tutorial || leaving || document.hidden || !isOnHome() || onlineMode || lanMode || document.querySelector("dialog[open], #draft-screen.open, #home-screen.booting")) return;
+    if ((invited || onlineGoal) && Date.now() - loaded < 15000) return;      // la fenêtre en ligne va s'ouvrir
+    enter();
+  }, 400);
+  document.getElementById("online-dialog").addEventListener("close", function () { invited = false; });
 
-  window.LuxTuto = { open: enter, start: start, leave: leave, wants: wants, wantsCell: wantsCell, zone: zone, get lesson() { return lesson; }, get step() { return step; }, lessons: LESSONS };
+  window.LuxTuto = { open: enter, pat: pat, keep: keep, progress: progress, get must() { return progress().must === true; }, get learned() { return progress().done >= COUNT; }, start: start, leave: leave, wants: wants, wantsCell: wantsCell, zone: zone, get lesson() { return lesson; }, get step() { return step; }, lessons: LESSONS };
 })();

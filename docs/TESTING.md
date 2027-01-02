@@ -237,6 +237,9 @@ Pas essayé : une partie entière ou une partie en ligne dans ces deux navigateu
 - Quitter pendant une leçon, y compris pendant le tour adverse : la partie commencée avant est intacte, les statistiques n’ont pas bougé.
 - À la fin : la photo « Guide » se choisit dans « Mon profil » ; avant, elle est verrouillée.
 - PC, téléphone horizontal, gaucher.
+- Nouveau joueur (navigation privée) : Pat s'ouvre tout seul, sans « Plus tard » ni « Quitter » ; Échap ou un rechargement le ramènent au même endroit. Après la photo de profil, la visite du menu : chaque étape éclaire le bon bouton sans le cacher, et toucher ce qui est éclairé fait avancer. « Passer » l'arrête pour de bon.
+- Ensuite, préparation, sélection, titulaires, placement, en ligne et Mes créations sont expliqués une seule fois chacun. Vérifier 844×390, 568×320, ordinateur et gaucher.
+- Lien d'invitation ouvert par un nouveau joueur : il entre dans le salon sans didacticiel ; celui-ci l'attend quand il revient à l'accueil. Un joueur qui a déjà une partie ou une histoire sur l'appareil ne voit ni l'un ni l'autre.
 
 ## Mode Histoire
 

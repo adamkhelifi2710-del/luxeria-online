@@ -1473,6 +1473,36 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
   .phone #hud-edit #ed-annuler b, .phone #hud-edit #ed-miroir svg { display: none; }
 }
 
+/* ---------- Pat présente le menu et chaque nouvel écran (visite.js) ---------- */
+.phone #visite-dialog { position: fixed; inset: 0; box-sizing: border-box; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; outline: 0; background: none; color: #fff; font-family: var(--font); }
+.phone #visite-dialog::backdrop { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }      /* ce que Pat montre doit rester net */
+.phone .vi-veil { position: absolute; inset: 0; width: 100%; height: 100%; }
+.phone .vi-veil > rect { fill: rgba(4, 11, 24, 0.68); }
+.phone .vi-rings i { position: absolute; box-sizing: border-box; border: 4px solid #ffc933; border-radius: 12px; box-shadow: 0 0 16px 2px rgba(255, 201, 51, 0.5); pointer-events: none; }
+.phone .vi-guide { position: absolute; box-sizing: border-box; display: flex; align-items: flex-start; width: min(418px, 100vw - 16px - var(--sal) - var(--sar)); margin-left: var(--sal); margin-right: var(--sar); }
+.phone .vi-guide.tight { width: min(345px, 100vw - 16px - var(--sal) - var(--sar)); }
+.phone .vi-guide .tuto-pat { width: 82px; }
+.phone .vi-bubble { flex: 1; min-width: 0; padding: 11px 15px 12px; border: 0 solid; border-image: var(--plaque) 40 fill / 22px; }
+.phone .vi-say { margin: 0; font-size: 15.5px; line-height: 1.28; }
+.phone .vi-note { margin: 4px 0 0; font-size: 13.5px; line-height: 1.28; color: #9fe9f3; }
+.phone .vi-note:empty { display: none; }
+.phone .vi-row { display: flex; align-items: center; gap: 8px; margin-top: 9px; }
+.phone .vi-row button { min-height: 44px; padding: 0 18px; border: 0 solid; border-image: var(--nuit) 40 fill / 14px; background: none; color: #fff; font: 700 15px/1 var(--font); white-space: nowrap; cursor: pointer; }
+.phone .vi-row #visite-go { border-image: var(--or) 40 fill / 18px; color: #3a2206; }
+.phone .vi-row button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.phone .vi-row [hidden] { display: none; }
+.phone .vi-dots { display: flex; gap: 7px; margin-left: auto; }
+.phone .vi-dots i { width: 8px; height: 8px; rotate: 45deg; background: #3d6485; }
+.phone .vi-dots i.on { background: #ffc933; }
+.phone .vi-guide.pop .vi-bubble { animation: p-visite 0.26s ease-out; }
+@keyframes p-visite { from { opacity: 0; transform: translateY(8px); } }
+@media (max-width: 600px), (max-height: 340px) {
+  .phone .vi-guide, .phone .vi-guide.tight { width: min(350px, 100vw - 16px - var(--sal) - var(--sar)); }
+  .phone .vi-guide .tuto-pat { width: 62px; }
+  .phone .vi-say { font-size: 14.5px; } .phone .vi-note { font-size: 12.5px; }
+}
+@media (prefers-reduced-motion: reduce) { .phone .vi-guide.pop .vi-bubble { animation: none; } }
+
 /* Un écran entier ne défile jamais : « hidden » laisserait le navigateur le faire glisser vers un
    bouton choisi qui arrive encore de l'extérieur (l'avant-match du joueur B était décalé). */
-.phone :is(#versus-dialog, #online-dialog, #prepa-dialog, #starter-dialog, .story-dialog, .st-hall, .st-film, .st-shot, .draft-screen, .monde, .win-overlay, #board3d) { overflow: clip; }
+.phone :is(#visite-dialog, #versus-dialog, #online-dialog, #prepa-dialog, #starter-dialog, .story-dialog, .st-hall, .st-film, .st-shot, .draft-screen, .monde, .win-overlay, #board3d) { overflow: clip; }

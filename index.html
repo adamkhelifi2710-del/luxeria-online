@@ -676,6 +676,18 @@
       <div class="tuto-buttons"><button type="button" id="tuto-next" class="tuto-gold" hidden></button><button type="button" id="tuto-quit">Quitter</button></div>
     </div>
   </section>
+  <!-- Pat présente le menu, puis chaque nouvel écran (visite.js) -->
+  <dialog id="visite-dialog" aria-label="Pat, ton guide">
+    <svg class="vi-veil" aria-hidden="true"><mask id="vi-mask"><rect width="100%" height="100%" fill="#fff"/><g fill="#000"></g></mask><rect width="100%" height="100%" mask="url(#vi-mask)"/></svg>
+    <div class="vi-rings" aria-hidden="true"></div>
+    <section class="vi-guide">
+      <canvas class="tuto-pat" width="200" height="210" aria-hidden="true"></canvas>
+      <div class="vi-bubble">
+        <div role="status"><p class="vi-say"></p><p class="vi-note"></p></div>
+        <div class="vi-row"><button type="button" id="visite-go"></button><button type="button" id="visite-skip" hidden></button><span class="vi-dots" aria-hidden="true" hidden></span></div>
+      </div>
+    </section>
+  </dialog>
   <div id="tuto-shade" class="tuto-shade" aria-hidden="true"><b></b></div>
 
   <dialog id="char-dialog">
@@ -720,6 +732,7 @@
   <script src="versus.js?v=2"></script>
   <script src="victory.js?v=1"></script>
   <script src="tuto.js?v=1"></script>
+  <script src="visite.js?v=1"></script>
   <script src="recit.js?v=1"></script>
   <script src="story.js?v=1"></script>
   <script src="banner.js?v=1"></script>
