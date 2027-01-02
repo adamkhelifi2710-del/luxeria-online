@@ -1404,6 +1404,14 @@ test("l'interface téléphone reste bien rangée dans ses fichiers", () => {
   assert.ok(!/<script[^>]*(defer|async)[^>]*device\.js/.test(html), "device.js bloque l'affichage le temps de décider.");
   assert.match([...html.matchAll(/<link[^>]+stylesheet[^>]+>/g)].pop()[0], /phone\.css/, "phone.css est la dernière feuille de style.");
 
+  /* sept tailles de texte, aucune lettre serrée pour rentrer de force */
+  for (const f of fs.readdirSync(path.join(__dirname, "..")).filter((f) => f.endsWith(".css"))) {
+    assert.doesNotMatch(read(f), /letter-spacing:\s*-/, f + " : pas d'espacement négatif.");
+  }
+  const sizes = [...css.matchAll(/font-size:\s*([^;}]+)/g)].map((m) => m[1].trim()).filter((v) => /^[\d.]+px/.test(v));
+  assert.deepEqual([...new Set(sizes)].sort(), ["12px", "16px !important", "30px"], "Une taille de texte passe par --t1 à --t7 (style.css).");
+  assert.match(read("menu.css"), /\.home-logo h1 \{[^}]*var\(--font-logo\)/, "Le logo garde son dessin.");
+
   /* chaque règle de phone.css commence par .phone */
   const free = [/^html:not\(\.phone\) \.p-only$/, /^html\[data-device="pc"\] \.t-only$/, /^html:not\(\[data-device="pc"\]\) \.m-only$/, /^\.p-ic(\.full)?$/];
   const split = (list) => { const out = [""]; let deep = 0; for (const c of list) { if (c === "(") deep += 1; if (c === ")") deep -= 1; if (c === "," && !deep) out.push(""); else out[out.length - 1] += c; } return out.map((k) => k.trim().replace(/\s+/g, " ")); };

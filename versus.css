@@ -65,8 +65,8 @@
 .vs-team .back .vs-fig { width: calc(340 * var(--u)); }
 .vs-team .front::before { content: ""; position: absolute; bottom: calc(46 * var(--u)); width: 92%; height: calc(56 * var(--u)); border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--team) 80%, #fff), transparent); opacity: 0.6; }
 .vs-fig, .vs-letter, .vs-team b { position: relative; }
-.vs-team b { flex: none; margin-top: calc(-14 * var(--u)); padding: calc(2 * var(--u)) calc(14 * var(--u)); background: rgba(5, 14, 26, 0.82); font-size: max(12px, calc(32 * var(--u))); line-height: 1.25; white-space: nowrap; }
-.vs-team b small { display: flex; align-items: center; justify-content: center; gap: 0.35em; color: color-mix(in srgb, var(--role) 55%, #fff); font-size: max(12px, 0.68em); font-weight: 700; line-height: 1.2; }
+.vs-team b { flex: none; margin-top: calc(-14 * var(--u)); padding: calc(2 * var(--u)) calc(14 * var(--u)); background: rgba(5, 14, 26, 0.82); font-size: max(var(--t1), calc(32 * var(--u))); line-height: 1.25; white-space: nowrap; }
+.vs-team b small { display: flex; align-items: center; justify-content: center; gap: 0.35em; color: color-mix(in srgb, var(--role) 55%, #fff); font-size: max(var(--t1), 0.68em); font-weight: 700; line-height: 1.2; }
 .vs-team b svg { width: 0.95em; height: 0.95em; fill: color-mix(in srgb, var(--role) 75%, #fff); }
 .vs-team b { text-align: center; }
 /* la vedette : devant, plus grande, dans la lumière */
@@ -75,22 +75,22 @@
 .vs-team .star .vs-fig { width: calc(760 * var(--u)); }
 .vs-team .star::before { width: 125%; height: calc(84 * var(--u)); opacity: 0.95; }
 .vs-team .star::after { content: ""; position: absolute; z-index: -1; bottom: calc(60 * var(--u)); width: 120%; height: 92%; background: linear-gradient(to top, color-mix(in srgb, var(--team) 75%, #fff), transparent 92%); clip-path: polygon(24% 100%, 76% 100%, 100% 0, 0 0); opacity: 0.34; }
-.vs-team .star b { box-shadow: inset 0 max(2px, calc(4 * var(--u))) 0 #ffd36b; font-size: max(13px, calc(40 * var(--u))); }
+.vs-team .star b { box-shadow: inset 0 max(2px, calc(4 * var(--u))) 0 #ffd36b; font-size: max(var(--t1), calc(40 * var(--u))); }
 .vs-team .star b::before { content: "★ "; color: #ffd36b; }
-.vs-team .back b { order: -1; margin: 0 0 calc(-10 * var(--u)); color: #c3d6e6; font-size: max(12px, calc(22 * var(--u))); z-index: 1; }
+.vs-team .back b { order: -1; margin: 0 0 calc(-10 * var(--u)); color: #c3d6e6; font-size: max(var(--t1), calc(22 * var(--u))); z-index: 1; }
 .vs-letter { display: grid; place-items: center; box-sizing: border-box; width: calc(190 * var(--u)); height: calc(290 * var(--u)); margin-bottom: calc(30 * var(--u)); border: max(1px, calc(3 * var(--u))) solid var(--cast); background: linear-gradient(color-mix(in srgb, var(--cast) 30%, #0a2036), #071626); color: var(--cast); font-size: calc(150 * var(--u)); font-weight: 700; line-height: 1; }
 .back .vs-letter { width: calc(116 * var(--u)); height: calc(170 * var(--u)); font-size: calc(88 * var(--u)); }
 
 /* ---- Prêt ---- */
-.vs-ready, .vs-ready:hover { flex: none; box-sizing: border-box; min-width: calc(400 * var(--u)); min-height: max(44px, calc(92 * var(--u))); margin: 0; padding: 0 calc(40 * var(--u)); border: 0; border-radius: 0; background: linear-gradient(#ffe9ac, #efb23c); box-shadow: 0 calc(6 * var(--u)) 0 #8d5a12; color: #2b1a02; font-size: max(16px, calc(46 * var(--u))); font-weight: 700; letter-spacing: 0; text-transform: none; cursor: pointer; animation: vs-rise 0.25s 0.8s both; }
+.vs-ready, .vs-ready:hover { flex: none; box-sizing: border-box; min-width: calc(400 * var(--u)); min-height: max(44px, calc(92 * var(--u))); margin: 0; padding: 0 calc(40 * var(--u)); border: 0; border-radius: 0; background: linear-gradient(#ffe9ac, #efb23c); box-shadow: 0 calc(6 * var(--u)) 0 #8d5a12; color: #2b1a02; font-size: max(var(--t3), calc(46 * var(--u))); font-weight: 700; letter-spacing: 0; text-transform: none; cursor: pointer; animation: vs-rise 0.25s 0.8s both; }
 .vs-ready:hover:not(:disabled) { filter: brightness(1.08); }
-.vs-ready:disabled { background: rgba(5, 18, 32, 0.8); box-shadow: inset 0 0 0 max(1px, calc(3 * var(--u))) rgba(255, 255, 255, 0.25); color: #c3d6e6; font-size: max(14px, calc(34 * var(--u))); opacity: 1; cursor: default; }
+.vs-ready:disabled { background: rgba(5, 18, 32, 0.8); box-shadow: inset 0 0 0 max(1px, calc(3 * var(--u))) rgba(255, 255, 255, 0.25); color: #c3d6e6; font-size: max(var(--t2), calc(34 * var(--u))); opacity: 1; cursor: default; }
 .vs-ready.on:disabled { box-shadow: inset 0 0 0 max(2px, calc(5 * var(--u))) var(--team); color: #fff; }
 #versus-dialog button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .vs-top { position: absolute; top: calc(24 * var(--u)); left: calc(40 * var(--u)); right: calc(40 * var(--u)); z-index: 6; display: flex; align-items: center; justify-content: space-between; pointer-events: none; }
 .vs-top.gaucher { flex-direction: row-reverse; }
-#versus-quit, #versus-quit:hover { min-height: max(40px, calc(60 * var(--u))); margin: 0; padding: 0 calc(26 * var(--u)); border: 0; border-radius: 0; background: rgba(5, 18, 32, 0.8); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3); color: #fff; font-size: max(13px, calc(26 * var(--u))); letter-spacing: 0; text-transform: none; pointer-events: auto; cursor: pointer; }
-#versus-time { font-size: max(13px, calc(30 * var(--u))); font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px #000; }
+#versus-quit, #versus-quit:hover { min-height: max(40px, calc(60 * var(--u))); margin: 0; padding: 0 calc(26 * var(--u)); border: 0; border-radius: 0; background: rgba(5, 18, 32, 0.8); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3); color: #fff; font-size: max(var(--t1), calc(26 * var(--u))); letter-spacing: 0; text-transform: none; pointer-events: auto; cursor: pointer; }
+#versus-time { font-size: max(var(--t1), calc(30 * var(--u))); font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px #000; }
 
 /* ---- Éclair, VS, étincelles ---- */
 .vs-bolt { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; pointer-events: none; animation: vs-bolt 0.6s 0.29s both, vs-hum 2.6s 1.1s infinite; }
@@ -105,7 +105,7 @@
 .vs-sparks em + em { border-width: calc(9 * var(--u)); animation-delay: 0.44s; animation-duration: 0.8s; }
 .vs-rush { position: absolute; inset: 0 -40%; background: repeating-linear-gradient(transparent 0 calc(34 * var(--u)), rgba(255, 255, 255, 0.5) 0 calc(38 * var(--u)), transparent 0 calc(83 * var(--u)), color-mix(in srgb, var(--team) 60%, #fff) 0 calc(92 * var(--u)), transparent 0 calc(140 * var(--u))); opacity: 0; pointer-events: none; animation: vs-rush 0.6s both; }
 .vs-side.cheer .vs-in { animation: vs-punch 0.4s cubic-bezier(0.2, 0.9, 0.3, 1); }
-#versus-place { position: absolute; left: 50%; padding: calc(6 * var(--u)) calc(28 * var(--u)); background: rgba(5, 14, 26, 0.85); box-shadow: inset 0 max(1px, calc(3 * var(--u))) 0 #ffd36b; font-size: max(13px, calc(32 * var(--u))); white-space: nowrap; transform: translateX(-50%); }
+#versus-place { position: absolute; left: 50%; padding: calc(6 * var(--u)) calc(28 * var(--u)); background: rgba(5, 14, 26, 0.85); box-shadow: inset 0 max(1px, calc(3 * var(--u))) 0 #ffd36b; font-size: max(var(--t1), calc(32 * var(--u))); white-space: nowrap; transform: translateX(-50%); }
 .vs-flash { position: absolute; inset: 0; z-index: 5; background: #fff; opacity: 0; pointer-events: none; animation: vs-flash 0.42s 0.29s ease-out both; }
 #versus-place::first-letter { text-transform: uppercase; }
 
@@ -123,12 +123,12 @@
 .quad .vs-team .front .vs-fig { width: calc(280 * var(--u)); }
 .quad .vs-team .star .vs-fig { width: calc(350 * var(--u)); }
 /* seize noms à l'écran : le rôle se réduit à son dessin, à gauche du nom */
-.quad .vs-team b { display: flex; align-items: center; gap: 0.2em; padding: calc(5 * var(--u)) calc(8 * var(--u)); font-size: max(12px, calc(27 * var(--u))); white-space: nowrap; }
+.quad .vs-team b { display: flex; align-items: center; gap: 0.2em; padding: calc(5 * var(--u)) calc(8 * var(--u)); font-size: max(var(--t1), calc(27 * var(--u))); white-space: nowrap; }
 .quad .vs-team b small { order: -1; font-size: 0; }
 .quad .vs-team b svg { width: max(13px, calc(29 * var(--u))); height: max(13px, calc(29 * var(--u))); }
 @media (max-width: 640px) { .quad .vs-team b small { display: none; } }
 .quad .vs-letter { width: calc(110 * var(--u)); height: calc(160 * var(--u)); font-size: calc(84 * var(--u)); }
-.quad .vs-ready { min-width: calc(260 * var(--u)); min-height: max(40px, calc(64 * var(--u))); font-size: max(14px, calc(32 * var(--u))); }
+.quad .vs-ready { min-width: calc(260 * var(--u)); min-height: max(40px, calc(64 * var(--u))); font-size: max(var(--t2), calc(32 * var(--u))); }
 .quad .vs-mark { left: 50%; top: 50%; font-size: calc(150 * var(--u)); }
 
 /* ---- Téléphone vertical : une équipe en haut, l'autre en bas ---- */

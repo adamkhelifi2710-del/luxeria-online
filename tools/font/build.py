@@ -5,6 +5,10 @@
 
 Capitales, chiffres et signes sont vectorisés depuis l'image ; les minuscules sont
 de petites capitales ; accents et quelques signes absents de l'image sont construits.
+
+Le jeu se lit en petit sur un décor coloré : le dessin y est resserré (NARROW), épaissi
+(BOLD), sans étoile dans le O et avec des queues courtes (TAIL). Le logo garde le dessin
+d'origine, dans fonts/luxeria-logo.woff2 (les seules lettres de « Luxeria »).
 """
 import os
 import cv2
@@ -23,6 +27,9 @@ PX = CAP / 39.0         # unités par pixel de l'image
 U = PX / UP             # unités par pixel agrandi
 SMALL = 0.82            # taille des petites capitales
 PAD = 6
+NARROW = 0.87           # largeur des lettres du jeu
+BOLD = {400: 15, 700: 36}   # trait ajouté de chaque côté, en unités
+TAIL = {"R": 0.3, "K": 0.35, "Q": 0.45}     # part gardée de la queue qui dépasse
 
 # rangée : haut, bas, ligne de base (pixels de l'image), signes de gauche à droite
 ROWS = [
@@ -74,6 +81,23 @@ def grow(mask, units):
         return mask
     k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1))
     return cv2.dilate(mask.astype(np.uint8), k) > 0
+
+
+def squeeze(mask, ch):
+    """Resserre une lettre et raccourcit la queue qui dépasse à droite."""
+    g = mask.astype(np.float32)
+    h, w = g.shape
+    x0, x1 = np.flatnonzero(mask.any(0))[[0, -1]]
+    ys = np.flatnonzero(mask.any(1))
+    stop = x1
+    if ch in TAIL:          # bord droit du haut de la lettre
+        stop = np.flatnonzero(mask[:ys[0] + int((ys[-1] - ys[0]) * (0.8 if ch == "Q" else 0.5))].any(0))[-1]
+    k = TAIL.get(ch, 1)
+    xs = np.arange(w, dtype=np.float32)
+    edge = x0 + (stop - x0) * NARROW
+    src = np.where(xs < edge, x0 + (xs - x0) / NARROW, stop + (xs - edge) / (NARROW * k))
+    my = np.repeat(np.arange(h, dtype=np.float32)[:, None], w, 1)
+    return cv2.remap(g, np.repeat(src[None].astype(np.float32), h, 0), my, cv2.INTER_LINEAR, borderValue=0) > 0.5
 
 
 def trace(mask, base):
@@ -131,10 +155,13 @@ ACCENTED = {
 }
 
 
-def build(weight):
+def build(weight, logo=False):
     import unicodedata
-    bold = 17 if weight == 700 else 0
+    bold = 17 if logo else BOLD[weight]
     raw = {k: (clean(m), b) for k, (m, b) in cut().items()}
+    if not logo:
+        raw["O"] = (clean(raw["O"][0], 0.2), raw["O"][1])
+        raw = {k: (squeeze(m, k) if k.isalnum() else m, b) for k, (m, b) in raw.items()}
     stroke = 84 + 2 * bold
     glyphs = {}     # caractère -> (contours, chasse)
 
@@ -161,18 +188,19 @@ def build(weight):
         return c, b
     raw["Œ"] = oe()
 
-    sides = dict.fromkeys("AVWXYT", 12)
+    side = 34 if logo else 27
+    sides = dict.fromkeys("AVWXYT", 12 if logo else 8)
     for ch, (m, b) in raw.items():
         if ch.isdigit():
-            put(ch, trace(grow(m, bold), b), adv=620)
+            put(ch, trace(grow(m, bold), b), adv=620 if logo else 585)
         elif not ch.isalpha():
             put(ch, trace(grow(m, bold), b), 45)
         else:
-            put(ch, trace(grow(m, bold), b), sides.get(ch, 34))
+            put(ch, trace(grow(m, bold), b), sides.get(ch, side))
             # petites capitales : trait épaissi pour garder la même graisse que les capitales
             low = plain_o if ch == "O" else m
             cs = trace(grow(low, (bold + 8) / SMALL), b)
-            put(ch.lower(), move(cs, s=SMALL), sides.get(ch, 34) * 0.85)
+            put(ch.lower(), move(cs, s=SMALL), sides.get(ch, side) * 0.85)
 
     acc = accents(stroke * 0.86)
     for up, chars in ACCENTED.items():
@@ -217,7 +245,7 @@ def build(weight):
                                 for q, g2 in [slash(0)]] + move(z, zw * .62 + 290 + h - zw * .35, 0), 35)
     glyphs["‘"] = glyphs["’"]
     glyphs["“"] = glyphs["”"]
-    glyphs[" "] = ([], 250)
+    glyphs[" "] = ([], 250 if logo else 235)
     glyphs["\u00a0"] = ([], 250)
     glyphs["\u202f"] = ([], 150)
 
@@ -228,6 +256,9 @@ def build(weight):
     for s in segs:
         pts.append((prev, s)); prev = s[-1]
     glyphs["°"] = ([cs[0], (a, [(s[1], s[0], p) for p, s in reversed(pts)])], adv)
+
+    if logo:
+        glyphs = {c: glyphs[c] for c in set("LUXERIAluxeria ")}
 
     names, cmap, glyf, metrics = [".notdef"], {}, {}, {}
     pen = TTGlyphPen(None)
@@ -277,16 +308,18 @@ def build(weight):
             kern.append("pos uni%04X uni%04X %d;" % (ord(l), ord(r), v))
         kern.append("pos uni%04X uni%04X %d;" % (ord(pair[0]), ord(pair[1]), v))
     # la queue de R, K et Q passe sous la lettre suivante
-    for l, v in (("R", -70), ("K", -45), ("Q", -45)):
+    for l, v in (("R", -70), ("K", -45), ("Q", -45)) if logo else (("R", -30), ("K", -25), ("Q", -30)):
         for r in "ABCDEFGHIKLMNOPRSTUXZŒÉÈÊËÀÂÎÏÔÙÛÜ":
             kern.append("pos uni%04X uni%04X %d;" % (ord(l), ord(r), v))
             kern.append("pos uni%04X uni%04X %d;" % (ord(l), ord(r.lower()), v))
             kern.append("pos uni%04X uni%04X %d;" % (ord(l.lower()), ord(r.lower()), v))
+    if logo:
+        kern = [k for k in kern if all(chr(int(u[3:], 16)) in glyphs for u in k.split()[1:3])]
     addOpenTypeFeaturesFromString(fb.font, "languagesystem DFLT dflt; languagesystem latn dflt;"
                                   "feature kern {%s} kern;" % " ".join(kern))
     fb.font.flavor = "woff2"
     os.makedirs(OUT, exist_ok=True)
-    path = os.path.join(OUT, "luxeria-%d.woff2" % weight)
+    path = os.path.join(OUT, "luxeria-logo.woff2" if logo else "luxeria-%d.woff2" % weight)
     fb.save(path)
     print(path, len(names), "signes", os.path.getsize(path), "octets")
 
@@ -294,3 +327,4 @@ def build(weight):
 if __name__ == "__main__":
     build(400)
     build(700)
+    build(700, logo=True)

@@ -118,7 +118,7 @@
   background: none;
   box-shadow: none;
   color: var(--mist);
-  font-size: max(12px, calc(24 * var(--u)));
+  font-size: max(var(--t1), calc(24 * var(--u)));
   font-weight: 700;
   line-height: 1;
   white-space: nowrap;
@@ -140,7 +140,7 @@
   height: calc(136 * var(--u));
   gap: calc(8 * var(--u));
   border-bottom: 1px solid var(--line-dim);
-  font-size: max(12px, calc(20 * var(--u)));
+  font-size: max(var(--t1), calc(20 * var(--u)));
 }
 .home-gear .m-ic { width: calc(46 * var(--u)); height: calc(46 * var(--u)); }
 .home-layout.gaucher .home-tabs { right: auto; left: 0; background: linear-gradient(270deg, #123b5b, #071c30); box-shadow: 1px 0 0 rgba(106, 221, 235, 0.35), calc(10 * var(--u)) 0 calc(26 * var(--u)) rgba(3, 14, 26, 0.35); }
@@ -155,7 +155,7 @@
   width: max-content;
   margin: 0;
   padding-right: calc(8 * var(--u));
-  font-family: var(--font);
+  font-family: var(--font-logo);
   font-size: calc(92 * var(--u));
   font-weight: 700;
   line-height: 1.06;
@@ -220,7 +220,7 @@
   background: linear-gradient(#287797, #174d6e);
   box-shadow: none;
   color: #fff;
-  font: 700 max(13px, calc(27 * var(--u)))/1.1 var(--font);
+  font: 700 max(var(--t1), calc(27 * var(--u)))/1.1 var(--font);
   transform: none;
   cursor: pointer;
   clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
@@ -234,8 +234,8 @@
 .play-mode i { display: grid; flex: none; place-items: center; width: calc(66 * var(--u)); }
 .play-mode i svg, .play-modes svg { flex: none; width: calc(50 * var(--u)); height: calc(46 * var(--u)); fill: #8cebf5; }
 .play-mode span, .play-modes span { display: grid; flex: 1; gap: calc(5 * var(--u)); min-width: 0; text-align: left; }
-.play-mode b, .play-modes b { font-size: max(15px, calc(33 * var(--u))); line-height: 1; }
-.play-mode small, .play-modes small { white-space: nowrap; color: var(--mist); font-size: max(12px, calc(21 * var(--u))); font-weight: 400; line-height: 1.1; }
+.play-mode b, .play-modes b { font-size: max(var(--t2), calc(33 * var(--u))); line-height: 1; }
+.play-mode small, .play-modes small { white-space: nowrap; color: var(--mist); font-size: max(var(--t1), calc(21 * var(--u))); font-weight: 400; line-height: 1.1; }
 .play-mode .m-ic { width: calc(40 * var(--u)); height: calc(40 * var(--u)); stroke-width: 2.6; color: var(--gold-hi); transition: transform 0.2s ease; }
 .play-mode[aria-expanded="true"] .m-ic { transform: rotate(180deg); }
 .play-modes[hidden] { display: none; }
@@ -326,7 +326,7 @@
 .play-label { font-size: calc(66 * var(--u)); font-weight: 700; line-height: 1; letter-spacing: 0.03em; }
 
 /* ---- Pied de page ---- */
-.home-foot, .home-keys { position: absolute; bottom: calc(28 * var(--u)); margin: 0; color: #a9d3e3; font-size: max(11px, calc(18 * var(--u))); text-shadow: 0 1px 3px rgba(4, 18, 34, 0.8); }
+.home-foot, .home-keys { position: absolute; bottom: calc(28 * var(--u)); margin: 0; color: #a9d3e3; font-size: max(var(--t1), calc(18 * var(--u))); text-shadow: 0 1px 3px rgba(4, 18, 34, 0.8); }
 .home-foot { left: calc(60 * var(--u)); display: flex; gap: calc(18 * var(--u)); }
 .home-keys { right: calc(var(--bar) + 30 * var(--u)); }
 .home-keys kbd { display: inline-block; min-width: calc(28 * var(--u)); margin-left: calc(6 * var(--u)); padding: calc(3 * var(--u)) calc(7 * var(--u)); background: rgba(9, 32, 54, 0.85); box-shadow: inset 0 0 0 1px var(--line-dim); color: #fff; font-family: var(--font); font-size: inherit; text-align: center; }
@@ -340,13 +340,13 @@
 .home-layout.gaucher .home-keys { right: auto; left: calc(var(--bar) + 30 * var(--u)); }
 
 /* ---- Dernière partie, dans « Mon profil » ---- */
-.stat-row { display: flex; align-items: center; gap: 12px; height: 40px; border-top: 1px solid rgba(106, 221, 235, 0.28); color: #b5dcea; font-size: 16px; }
+.stat-row { display: flex; align-items: center; gap: 12px; height: 40px; border-top: 1px solid rgba(106, 221, 235, 0.28); color: #b5dcea; font-size: var(--t3); }
 .stat-row svg { flex: none; width: 19px; height: 19px; fill: #6fd3e6; }
 .stat-row span:nth-of-type(1) { flex: 1 1 auto; }
-.stat-row span:nth-of-type(2) { color: #fff; font-size: 17px; font-weight: 700; text-align: right; }
+.stat-row span:nth-of-type(2) { color: #fff; font-size: var(--t3); font-weight: 700; text-align: right; }
 .stat-row em { font-style: normal; }
 #stat-winner { color: #f0bf62; }
-.stats-empty { display: none; margin: 0; color: #b5dcea; font-size: 16px; line-height: 1.35; }
+.stats-empty { display: none; margin: 0; color: #b5dcea; font-size: var(--t3); line-height: 1.35; }
 .last-game.no-game .stats-empty { display: block; }
 .last-game.no-game .stat-row { display: none; }
 
@@ -524,7 +524,7 @@
 
   .settings-panel { max-height: 96vh; padding: 14px 22px; }
   .settings-back { left: 22px; top: 14px; }
-  .settings-title { margin: 0 0 8px; font-size: 1.4rem; }
+  .settings-title { margin: 0 0 8px; font-size: var(--t5); }
   .settings-group { margin-bottom: 10px; }
   .settings-group h3 { margin-bottom: 5px; }
   .setting-option { padding: 9px 12px; }
