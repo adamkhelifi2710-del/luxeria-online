@@ -1615,4 +1615,11 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
   .phone #home-screen .home-layout .show-tabs button, .phone #home-screen .decks-tabs button, .phone #home-screen .decks-tabs b, .phone #draft-screen .draft-info p { font-size: 12px; }
   .phone #online-dialog :is(#online-create, #online-join) { font-size: var(--t1); }
   .phone #online-dialog :is(#online-create, #online-join) { padding-inline: 8px; }
+  .phone #win-overlay .win-box { gap: 4px; width: 57%; padding-block: 4px; }
+  .phone #win-overlay :is(.win-text, #win-star small, #win-star li) { font-size: 12px; }
+  .phone #win-overlay .win-pic { width: 38px; height: 38px; }
+  .phone #win-overlay #win-star { gap: 0 8px; padding-block: 2px; }
+  .phone #win-overlay #win-star ul { gap: 7px; }
+  .phone #win-overlay .win-duel { margin-top: 3px; }
 }
+.phone #tab-maps .p-head b { text-transform: uppercase; }

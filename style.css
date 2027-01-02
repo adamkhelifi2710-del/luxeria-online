@@ -1,15 +1,18 @@
 /* Police du jeu, fabriquée par tools/font/build.py. Cinzel ne sert qu'aux rares signes absents. */
-@font-face { font-family: "Luxeria"; src: url("fonts/luxeria-400.woff2?v=2") format("woff2"); font-weight: 100 500; font-display: swap; }
-@font-face { font-family: "Luxeria"; src: url("fonts/luxeria-700.woff2?v=2") format("woff2"); font-weight: 600 900; font-display: swap; }
+@font-face { font-family: "Luxeria"; src: url("fonts/luxeria-400.woff2?v=3") format("woff2"); font-weight: 100 500; font-display: swap; }
+@font-face { font-family: "Luxeria"; src: url("fonts/luxeria-700.woff2?v=3") format("woff2"); font-weight: 600 900; font-display: swap; }
 /* le logo garde le dessin d'origine : lettres fines, longues queues */
 @font-face { font-family: "Luxeria Logo"; src: url("fonts/luxeria-logo.woff2?v=1") format("woff2"); font-display: swap; }
 :root {
   --font: "Luxeria", "Cinzel", Georgia, serif;
   --font-logo: "Luxeria Logo", "Luxeria", Georgia, serif;
   /* Sept tailles de texte, et pas une de plus : note, texte, bouton, intertitre, titre, grand titre, nom */
-  --t1: 13px; --t2: 15px; --t3: 17px; --t4: 20px; --t5: 23px; --t6: 28px; --t7: 34px;
+  --t1: 14px; --t2: 16px; --t3: 17px; --t4: 20px; --t5: 23px; --t6: 28px; --t7: 34px;
   --sur-or: #fff; --cerne: #051627; --cerne-or: #6e3604;      /* texte posé sur l'or ; contour des lettres */
 }
+
+/* très petit téléphone : un point de moins, sinon le bilan et les titulaires débordent */
+@media (max-width: 660px) { :root { --t1: 13px; --t2: 15px; } }
 
 * {
   box-sizing: border-box;

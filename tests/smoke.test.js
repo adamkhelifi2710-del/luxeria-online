@@ -1417,6 +1417,9 @@ test("l'interface téléphone reste bien rangée dans ses fichiers", () => {
   }
   const sizes = [...css.matchAll(/font-size:\s*([^;}]+)/g)].map((m) => m[1].trim()).filter((v) => /^[\d.]+px/.test(v));
   assert.deepEqual([...new Set(sizes)].sort(), ["12px", "16px !important", "30px"], "Une taille de texte passe par --t1 à --t7 (style.css).");
+  // vraies minuscules : un g descend sous la ligne et un x est plus bas qu'un h (petites capitales : non)
+  const glyphs = read("tools/font/minuscules.py");
+  for (const c of "abcdefghijklmnopqrstuvwxyzœæ") assert.ok(new RegExp(`new\\("${c}"\\)|for ch in "[A-Z]*${c.toUpperCase()}[A-Z]*"|cap\\("${c.toUpperCase()}"|out\\["${c}"\\]`).test(glyphs), `La minuscule ${c} doit être dessinée (tools/font/minuscules.py).`);
   assert.match(read("menu.css"), /\.home-logo h1 \{[^}]*var\(--font-logo\)/, "Le logo garde son dessin.");
 
   /* chaque règle de phone.css commence par .phone */

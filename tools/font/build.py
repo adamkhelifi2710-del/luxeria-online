@@ -4,16 +4,17 @@
     python tools/font/build.py
 
 Capitales, chiffres et signes sont vectorisés depuis l'image ; les minuscules sont
-de petites capitales ; accents et quelques signes absents de l'image sont construits.
+dessinées dans minuscules.py, d'après ces capitales ; accents et quelques signes absents de l'image sont construits.
 
 Le jeu se lit en petit sur un décor coloré : le dessin y est resserré (NARROW), épaissi
 (BOLD), sans étoile dans le O et avec des queues courtes (TAIL). Le logo garde le dessin
-d'origine, dans fonts/luxeria-logo.woff2 (les seules lettres de « Luxeria »).
+d'origine et ses petites capitales, dans fonts/luxeria-logo.woff2 (les seules lettres de « Luxeria »).
 """
 import os
 import cv2
 import numpy as np
 import potrace
+import minuscules
 from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.cu2quPen import Cu2QuPen
@@ -100,10 +101,10 @@ def squeeze(mask, ch):
     return cv2.remap(g, np.repeat(src[None].astype(np.float32), h, 0), my, cv2.INTER_LINEAR, borderValue=0) > 0.5
 
 
-def trace(mask, base):
+def trace(mask, base, unit=U):
     """Contours en unités de police, bord gauche à x = 0 : [(départ, [(c1, c2, fin)…])…]."""
     x0 = np.flatnonzero(mask.any(0))[0]
-    p = lambda q: ((q.x - x0) * U, (base - q.y) * U)
+    p = lambda q: ((q.x - x0) * unit, (base - q.y) * unit)
     res = []
     for cv in potrace.Bitmap(~mask).trace(turdsize=60, alphamax=1.0, opttolerance=0.6):
         cur, segs = cv.start_point, []
@@ -144,7 +145,8 @@ def accents(w):
     gr = [poly((50, 0), (50 - t, 0), (-30 - w * 1.15, 140), (-30, 165))]
     ci = [poly((-105, 0), (-w * .45, 150), (w * .45, 150), (105, 0), (105 - t, 0), (0, 85), (-105 + t, 0))]
     r = w * 0.62
-    di = [ellipse(-80, 70, r), ellipse(80, 70, r)]
+    gap = r + 24
+    di = [ellipse(-gap, 70, r), ellipse(gap, 70, r)]
     ti = [poly((-120, 30), (-70, 110), (-20, 105), (40, 70), (75, 75), (105, 120), (120, 105),
                (75, 25), (30, 20), (-35, 55), (-70, 60), (-105, 15))]
     return {"\u0301": ac, "\u0300": gr, "\u0302": ci, "\u0308": di, "\u0303": ti}
@@ -197,16 +199,27 @@ def build(weight, logo=False):
             put(ch, trace(grow(m, bold), b), 45)
         else:
             put(ch, trace(grow(m, bold), b), sides.get(ch, side))
-            # petites capitales : trait épaissi pour garder la même graisse que les capitales
+            if not logo:
+                continue
+            # petites capitales du logo : trait épaissi pour garder la même graisse que les capitales
             low = plain_o if ch == "O" else m
             cs = trace(grow(low, (bold + 8) / SMALL), b)
             put(ch.lower(), move(cs, s=SMALL), sides.get(ch, side) * 0.85)
 
+    if not logo:
+        fat = (weight - 400) / 300
+        caps = {c: grow(raw[c][0], 29 + 24 * fat) for c in "COSVWXZK"}
+        for ch, (m, b) in minuscules.draw(fat, caps).items():
+            cs = trace(m, b, 1 / minuscules.K)
+            l, r = minuscules.SIDES[ch]
+            glyphs[ch] = (move(cs, l), l + width(cs) + r)
+
+    low = CAP * SMALL if logo else minuscules.X + 10
     acc = accents(stroke * 0.86)
     for up, chars in ACCENTED.items():
         for c in chars:
-            for ch, src, top, s in ((c, up, CAP + 45, 1.0), (c.lower(), up.lower(), CAP * SMALL + 45, 0.9)):
-                cs, adv = glyphs[src]
+            for ch, src, top, s in ((c, up, CAP + 45, 1.0), (c.lower(), up.lower(), low + 45, 0.9)):
+                cs, adv = glyphs["ı" if src == "i" and not logo else src]
                 mark = unicodedata.normalize("NFD", c)[1]
                 if mark == "\u0327":
                     x = adv * 0.55
@@ -292,27 +305,49 @@ def build(weight, logo=False):
         glyf[n].recalcBounds(fb.font["glyf"])
         metrics[n] = (metrics[n][0], glyf[n].xMin if glyf[n].numberOfContours else 0)
     fb.setupHorizontalMetrics(metrics)
-    fb.setupHorizontalHeader(ascent=960, descent=-260)
+    # même hauteur de ligne pour tous ; celle du jeu laisse la place aux queues de g, j, p, q et y
+    up, down = (960, -260) if logo else (925, -295)
+    fb.setupHorizontalHeader(ascent=up, descent=down)
     style = "Bold" if weight == 700 else "Regular"
     fb.setupNameTable({"familyName": "Luxeria", "styleName": style, "uniqueFontIdentifier": "Luxeria-" + style,
                        "fullName": "Luxeria " + style, "psName": "Luxeria-" + style, "version": "Version 1.0"})
-    fb.setupOS2(sTypoAscender=960, sTypoDescender=-260, sTypoLineGap=0, usWinAscent=1000, usWinDescent=280,
-                sCapHeight=CAP, sxHeight=int(CAP * SMALL), usWeightClass=weight)
+    fb.setupOS2(sTypoAscender=up, sTypoDescender=down, sTypoLineGap=0, usWinAscent=1000, usWinDescent=-down + 20,
+                sCapHeight=CAP, sxHeight=int(CAP * SMALL) if logo else minuscules.X, usWeightClass=weight)
     fb.setupPost()
-    # crénage des paires les plus ouvertes, capitales et petites capitales
-    kern = []
+    # crénage des paires les plus ouvertes
+    kern = {}
     for pair, v in {"AV": -80, "VA": -80, "AT": -60, "TA": -60, "AY": -70, "YA": -70, "LT": -70, "LV": -70,
                     "LY": -70, "PA": -60, "FA": -50, "AW": -55, "WA": -55, "TO": -20, "OV": -20, "RV": -25}.items():
-        for l in (pair[0], pair[0].lower()):
-            r = pair[1].lower()
-            kern.append("pos uni%04X uni%04X %d;" % (ord(l), ord(r), v))
-        kern.append("pos uni%04X uni%04X %d;" % (ord(pair[0]), ord(pair[1]), v))
+        kern[pair] = v
+        if logo:
+            kern[pair[0] + pair[1].lower()] = kern[pair.lower()] = v
     # la queue de R, K et Q passe sous la lettre suivante
     for l, v in (("R", -70), ("K", -45), ("Q", -45)) if logo else (("R", -30), ("K", -25), ("Q", -30)):
         for r in "ABCDEFGHIKLMNOPRSTUXZŒÉÈÊËÀÂÎÏÔÙÛÜ":
-            kern.append("pos uni%04X uni%04X %d;" % (ord(l), ord(r), v))
-            kern.append("pos uni%04X uni%04X %d;" % (ord(l), ord(r.lower()), v))
-            kern.append("pos uni%04X uni%04X %d;" % (ord(l.lower()), ord(r.lower()), v))
+            kern[l + r] = v
+            kern[l + r.lower()] = v
+            if logo:
+                kern[l.lower() + r.lower()] = v
+    if not logo:
+        rounds, marked = "aceoqdgœæç", "éèêëàâô"
+        for l, v in (("T", -70), ("V", -60), ("Y", -75), ("W", -45), ("P", -25), ("F", -25)):
+            for r in rounds + "s":
+                kern[l + r] = v
+            for r in marked:
+                kern[l + r] = v // 2
+        for l in "TVY":
+            for r in "uyrnmpvwxz":
+                kern[l + r] = -35
+        for l in "ALK":
+            for r in "vwy":
+                kern[l + r] = -35
+        for l in "TVYWPFvwyr":
+            for r in ".,…":
+                kern[l + r] = -60
+        for l in "vwyrk":
+            for r in rounds + marked:
+                kern[l + r] = -10
+    kern = ["pos uni%04X uni%04X %d;" % (ord(p[0]), ord(p[1]), v) for p, v in kern.items()]
     if logo:
         kern = [k for k in kern if all(chr(int(u[3:], 16)) in glyphs for u in k.split()[1:3])]
     addOpenTypeFeaturesFromString(fb.font, "languagesystem DFLT dflt; languagesystem latn dflt;"
