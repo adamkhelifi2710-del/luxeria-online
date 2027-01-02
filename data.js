@@ -133,7 +133,7 @@ const GAME = {
       range: 2,
       ability: {
         name: "Saccage",
-        desc: "Cd 0 — À chaque attaque, KOGA récupère 1 PV. À son élimination, vous choisissez la case qu'il laisse à l'endroit de sa chute : vide (impassable), soin (+1 PV à l'arrêt), feu (1 dégât au passage) ou vitesse (déplacement restant doublé)."
+        desc: "Cd 0 — À chaque attaque, KOGA récupère 1 PV. À son élimination, vous choisissez la case qu'il laisse à l'endroit de sa chute : case de vide (personne ne peut y passer), soin (+1 PV à l'arrêt), feu (1 dégât au passage) ou vitesse (déplacement restant doublé)."
       },
       passive: { name: "", desc: "" }
     },

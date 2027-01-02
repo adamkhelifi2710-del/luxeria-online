@@ -961,6 +961,7 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 .phone .ask-choice .ask-case { padding-left: 16px; font-size: var(--t3); }
 .phone .ask-heros .dr-face { position: relative; width: 64px; }
 .phone .ask-heros .dr-face::after { content: ""; position: absolute; inset: 0; border-image: var(--cadre) 40 / 10px; }
+.phone .ask-choice:has(> .ask-case:nth-child(4):last-child) .ask-case { flex: 0 1 calc(50% - 4px); }      /* quatre cases : deux par ligne */
 .phone .ask-case svg { flex: none; width: 40px; height: 40px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.45)); }
 
 .phone #home-screen :is(.play-modes button[aria-checked="true"], .show-tabs button[aria-pressed="true"], .decks-tabs button[aria-pressed="true"], .analyse-cases button.on),

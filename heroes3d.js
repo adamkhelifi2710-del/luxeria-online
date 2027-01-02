@@ -698,7 +698,7 @@
     },
     special: function () { return { clip: "special", marks: {} }; },
     legacy: function (k, m, type) {
-      var x = m.tx, z = m.tz, name = { fire: "case en feu", heal: "case soin", speed: "case de vitesse", block: "case vide" }[type];
+      var x = m.tx, z = m.tz, name = { fire: "case en feu", heal: "case soin", speed: "case de vitesse", block: "case de vide" }[type];
       m.lastGlow = 0;
       return { cine: { plan: "semence", title: name ? "Saccage : " + name : "Saccage", color: "#ffc93a", at: 1.05, dur: 2.9 }, marks: {
         raise: function () { m.lastGlow = 1.2; },
