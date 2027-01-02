@@ -1,7 +1,7 @@
 /* =========================================================================
    Luxeria — Pat guide le nouveau joueur hors du didacticiel (affichage seulement)
    -------------------------------------------------------------------------
-   Après la partie guidée (tuto.js), Pat présente le menu en cinq étapes, puis
+   Après la partie guidée (tuto.js), Pat présente le menu en six étapes, puis
    explique chaque nouvel écran la première fois qu'il s'ouvre, et plus jamais.
    Seulement pour un joueur arrivé avec le didacticiel obligatoire (`LuxTuto.must`) :
    les joueurs d'avant ne voient rien changer. Aucune règle ici.
@@ -27,9 +27,10 @@
     { menu: 2, lit: ["#show-strip", function () { return innerWidth < 620 ? null : all("#champ-sheet")(); }, '.menu-dot[data-menu="2"]'], say: "Voici les champions.", note: "Touche un visage pour lire sa fiche : ses points de vie, son attaque et son coup spécial." },
     { menu: 0, lit: [all(".lieu span"), '.menu-dot[data-menu="0"]'], say: "Voici les terrains.", note: "Touche un lieu pour le visiter. Tu choisis ton terrain au début de chaque partie." },
     { menu: 1, lit: ["#home-story"], say: "Le mode Histoire : 12 combats à gagner, chapitre par chapitre.", note: "Tu y joues seul, à ton rythme." },
+    { menu: 3, lit: ["#shop-tabs", ".shop-card", '.menu-dot[data-menu="3"]'], say: "Voici la Boutique.", note: "Des couleurs, des cadres et des photos. Ils changent ton style, jamais ta force en combat." },
     { menu: 1, lit: ["#home-profile", "#game-settings-open"], say: "Ton profil : ta photo, ton nom et tes statistiques.", note: "Dans les Réglages : le son, l'image, et «\u00a0Apprendre à jouer\u00a0» pour refaire la partie avec moi." },
     { menu: 1, lit: ["#home-play-main"], move: "content", say: "À toi de jouer ! Je te conseille de commencer contre l'ordinateur.", go: "Jouer", skip: "Plus tard", play: true }
-  ], STOPS = 5;      // la première étape et la dernière ne comptent pas
+  ], STOPS = 6;      // la première étape et la dernière ne comptent pas
 
   function open(id) { var d = document.getElementById(id); return !!d && d.open; }
   function alone(id) { return open(id) && document.querySelectorAll("dialog[open]").length === 1; }

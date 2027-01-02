@@ -727,9 +727,9 @@ test("nouveau joueur : didacticiel obligatoire, puis Pat présente le menu", () 
   assert.ok(html.includes('id="visite-dialog"'));
   assert.match(css, /#visite-dialog::backdrop \{[^}]*backdrop-filter: none/, "Ce que Pat montre doit rester net.");
   /* tout ce que Pat éclaire existe dans la page ou dans le code qui la dessine */
-  const pages = html + ["showcase.js", "terrains.js", "draft.js", "app.js"].map(read).join("\n");
+  const pages = html + ["showcase.js", "terrains.js", "shop.js", "draft.js", "app.js"].map(read).join("\n");
   [...visite.slice(visite.indexOf("var TOUR"), visite.indexOf("function online()")).matchAll(/["' ]([#.])([a-z][\w-]+)/g)].forEach((m) => assert.ok(pages.includes(m[2]), "Introuvable : " + m[1] + m[2]));
-  assert.equal((visite.match(/\{ menu: \d/g) || []).length, 7);
+  assert.equal((visite.match(/\{ menu: \d/g) || []).length, 8);
 });
 
 test("IA : deux niveaux, et le Confirmé suit les conseils par champion", (t) => {
