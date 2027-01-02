@@ -57,7 +57,8 @@
   };
   /* petites icônes tracées (phone.css) : un caractère spécial change d'un appareil à l'autre */
   var IC = {}; ["epee", "cible", "pas", "plus"].forEach(function (k) { IC[k] = '<u class="glyphe glyphe-' + k + '"></u>'; });
-  function icon(n) { return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="' + (ICON[n] || ICON.passive) + '"/></svg>'; }
+  /* pierres taillées (tools/ui/icones.mjs) ; les capacités de V1 et V1.X gardent leur tracé */
+  function icon(n) { return document.getElementById("ic-" + n) ? '<svg class="ic gem" viewBox="0 0 48 48" aria-hidden="true"><use href="#ic-' + n + '"/></svg>' : '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="' + (ICON[n] || ICON.passive) + '"/></svg>'; }
 
   /* ---------- écriture : seulement ce qui change ---------- */
 
